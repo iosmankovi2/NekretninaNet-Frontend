@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Container, Row, Col, Card, Form, Button } from 'react-bootstrap';
+import Header from '../components/Header';
 
 // Hardkodirani podaci za ovu iteraciju
 const hardcodedOglasi = [
@@ -47,6 +48,9 @@ const OglasiPage = () => {
 
 
   return (
+    <>
+
+    <Header />
     <Container className="mt-4">
       <h1 className="mb-4">Objavljeni Oglasi</h1>
       <Row>
@@ -124,6 +128,7 @@ const OglasiPage = () => {
         </Col>
       </Row>
     </Container>
+    </>
   );
 };
 

@@ -1,25 +1,13 @@
 import React from 'react';
 import { Container, Nav, Navbar } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-
+import Header from '../components/Header';
 function HomePage() {
+
   return (
     <>
-      <Navbar bg="light" expand="lg">
-        <Container>
-          <Navbar.Brand as={Link} to="/">NekretninaNet</Navbar.Brand>
-          <Navbar.Toggle aria-controls="basic-navbar-nav" />
-          <Navbar.Collapse id="basic-navbar-nav">
-            {/* Navigacija */}
-            <Nav className="ms-auto">
-              <Nav.Link as={Link} to="/login">Log In</Nav.Link>
-              <Nav.Link as={Link} to="/oglasi">Oglasi</Nav.Link>
-              <Nav.Link as={Link} to="/registration">Registration</Nav.Link>
-            </Nav>
-          </Navbar.Collapse>
-        </Container>
-      </Navbar>
-
+      <Header />
+      
       <Container className="mt-5">
         <h1>Dobrodošli na NekretninaNet</h1>
         <p className="lead">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Container, Row, Col, Card, Button, Table } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
+import DashboardLayout from '../components/DashboardLayout';
 
 // Hardkodirani podaci za Support korisnike (RoleID 2 prema ERD-u)
 const supportUsers = [
@@ -10,23 +11,10 @@ const supportUsers = [
 ];
 
 const AdminDashboard = () => {
-    const navigate = useNavigate();
-
-    const handleLogout = () => {
-        console.log('Admin Logout...');
-        navigate('/login'); // Redirekcija nakon odjave
-    };
+   
 
     return (
-        <Container fluid className="p-4">
-            <Row className="mb-4 align-items-center border-bottom pb-3">
-                <Col><h2>Admin Dashboard</h2></Col>
-                <Col className="text-end">
-                    <Button variant="danger" onClick={handleLogout}>
-                        Log Out
-                    </Button>
-                </Col>
-            </Row>
+        <DashboardLayout role="ADMIN"> {/* Koristimo Layout */}
             
             <Card className="p-4 shadow-lg">
                 <h4>Upravljanje svim korisničkim računima</h4>
@@ -64,7 +52,7 @@ const AdminDashboard = () => {
                     + Kreiraj novi korisnički račun
                 </Button>
             </Card>
-        </Container>
+        </DashboardLayout>
     );
 };
 

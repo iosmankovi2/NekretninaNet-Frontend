@@ -45,31 +45,35 @@ function DashboardLayout({ role, children }) {
     };
 
     return (
-        <Container fluid style={{ minHeight: '100vh' }}>
-            <Row>
-                {/* Bočna navigacija (Sidebar) */}
-                <Col md={3} className="bg-light p-4 border-end">
-                    <h3 className="mb-4 text-primary">NekretninaNet</h3>
-                    <h5 className="text-secondary">{getRoleTitle(role)}</h5>
-                    <hr />
+        // P-0 (padding 0) je ključan za layout
+        <Container fluid className="p-0"> 
+            <Row className="flex-nowrap" style={{ minHeight: '100vh' }}>
+                
+                {/* SIDEBAR: tamna tema za kontrast i profesionalnost */}
+                <Col md={3} className="bg-dark p-4 text-light shadow-lg" style={{ minHeight: '100vh', maxWidth: '280px', flex: '0 0 280px' }}>
+                    
+                    <h3 className="mb-4 text-warning fw-bold">NekretninaNet</h3>
+                    <h5 className="text-light opacity-75">{getRoleTitle(role)}</h5>
+                    <hr className="text-light" />
 
                     <Nav className="flex-column">
+                        {/* ... Navigacioni linkovi ... */}
                         {getNavItems(role).map(item => (
                             <Nav.Link 
                                 key={item.path} 
                                 as={Link} 
                                 to={item.path} 
-                                className="mb-2"
+                                className={`mb-2 text-light ${location.pathname + location.search === item.path ? 'bg-secondary rounded' : ''} transition`}
                             >
                                 {item.name}
                             </Nav.Link>
                         ))}
                     </Nav>
 
-                    <div className="mt-5 pt-5">
+                    <div style={{ position: 'absolute', bottom: '20px', width: '240px' }}>
                         <Button 
-                            variant="danger" 
-                            className="w-100" 
+                            variant="outline-warning" // Kontrastno dugme za tamnu pozadinu
+                            className="w-100 fw-bold" 
                             onClick={handleLogout}
                         >
                             Log Out
@@ -77,14 +81,11 @@ function DashboardLayout({ role, children }) {
                     </div>
                 </Col>
 
-
-                <Col md={9} className="p-4">
-                    <Row className="mb-4 border-bottom pb-3">
-                        <Col>
-                            <h1>{getRoleTitle(role)} Dashboard</h1>
-                        </Col>
-                    </Row>
-                    
+                {/* GLAVNI SADRŽAJ */}
+                <Col md={9} className="p-4 bg-light">
+                    <div className="page-header">
+                        <h1 className="display-6">{getRoleTitle(role)} Kontrolna ploča</h1>
+                    </div>
                     
                     {children}
                 </Col>

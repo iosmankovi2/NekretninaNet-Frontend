@@ -10,11 +10,6 @@ function LogInPage() {
   const handleSubmit = (e) => {
     e.preventDefault();
     console.log(`Pokušaj prijave: Korisničko ime: ${username}, Lozinka: ${password}`);
-    
-    // NAPOMENA: U ovoj iteraciji ne implementiramo stvarnu logiku, 
-    // samo simuliramo redirekciju na DashboardPage.
-    // U stvarnoj aplikaciji, ovdje bi bila provjera uloge (Admin, Podrška, Registrovani)
-    // i shodno tome redirekcija. Trenutno, simuliramo uspješnu prijavu:
 
     navigate('/user/dashboard'); 
   };

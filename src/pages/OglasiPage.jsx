@@ -113,7 +113,7 @@ const OglasiPage = () => {
                 {/* KARTICA OGLASA */}
                 <Card className="shadow-custom h-100 border-0 rounded-4 overflow-hidden">
                     
-                    {/* Simulacija slike - Koristite div za fiksnu visinu kao na Top Nekretnine */}
+                    {/* Simulacija slike*/}
                     <div className="card-img-top bg-light text-center d-flex align-items-center justify-content-center" style={{ height: '180px', backgroundImage: `url(${oglas.slika})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
                          <span className="badge bg-warning text-dark position-absolute top-0 start-0 m-2 fw-bold">{oglas.tip}</span>
                     </div>

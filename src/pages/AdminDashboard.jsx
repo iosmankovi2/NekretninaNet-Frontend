@@ -14,11 +14,10 @@ const AdminDashboard = () => {
    
 
     return (
-        <DashboardLayout role="ADMIN"> {/* Koristimo Layout */}
+        <DashboardLayout role="ADMIN"> 
             
             <Card className="p-4 shadow-lg">
                 <h4>Upravljanje svim korisničkim računima</h4>
-                <p>Prikaz tabele korisničkih računa tipa **Podrška** (podaci su hardkodirani).</p>
                 
                 <Table striped bordered hover responsive className="mt-3">
                     <thead>

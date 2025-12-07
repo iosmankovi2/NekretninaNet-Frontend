@@ -1,11 +1,11 @@
 import React from 'react';
 import { Container, Row, Col, Button, Nav } from 'react-bootstrap';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 
 function DashboardLayout({ role, children }) {
     const navigate = useNavigate();
+    const location = useLocation(); 
     
-    // Određivanje prikaza ovisno o ulozi
     const getRoleTitle = (role) => {
         switch (role) {
             case 'ADMIN': return 'Administrator';
@@ -21,12 +21,11 @@ function DashboardLayout({ role, children }) {
         navigate('/login');
     };
 
-   
+    
     const getNavItems = (role) => {
         if (role === 'ADMIN') {
             return [
                 { path: '/admin/dashboard', name: 'Upravljanje korisnicima' },
-                
             ];
         } else if (role === 'SUPPORT') {
             return [
@@ -45,25 +44,28 @@ function DashboardLayout({ role, children }) {
     };
 
     return (
-        // P-0 (padding 0) je ključan za layout
         <Container fluid className="p-0"> 
             <Row className="flex-nowrap" style={{ minHeight: '100vh' }}>
                 
-                {/* SIDEBAR: tamna tema za kontrast i profesionalnost */}
-                <Col md={3} className="bg-dark p-4 text-light shadow-lg" style={{ minHeight: '100vh', maxWidth: '280px', flex: '0 0 280px' }}>
+              
+                <Col md={3} className="bg-white p-4 text-dark shadow-sm" style={{ minHeight: '100vh', maxWidth: '280px', flex: '0 0 280px' }}>
                     
-                    <h3 className="mb-4 text-warning fw-bold">NekretninaNet</h3>
-                    <h5 className="text-light opacity-75">{getRoleTitle(role)}</h5>
-                    <hr className="text-light" />
+                  
+                    <h3 className="mb-2 text-primary fw-bolder">NekretninaNet</h3> 
+                  
+                    <p className="text-muted small mb-4 border-bottom pb-2">
+                        {getRoleTitle(role)}
+                    </p>
 
                     <Nav className="flex-column">
-                        {/* ... Navigacioni linkovi ... */}
                         {getNavItems(role).map(item => (
                             <Nav.Link 
                                 key={item.path} 
                                 as={Link} 
                                 to={item.path} 
-                                className={`mb-2 text-light ${location.pathname + location.search === item.path ? 'bg-secondary rounded' : ''} transition`}
+                                
+                                className={`mb-2 text-dark px-3 py-2 rounded ${location.pathname + location.search === item.path ? 'bg-primary text-white fw-bold' : 'hover-bg-light'}`}
+                                
                             >
                                 {item.name}
                             </Nav.Link>
@@ -72,8 +74,9 @@ function DashboardLayout({ role, children }) {
 
                     <div style={{ position: 'absolute', bottom: '20px', width: '240px' }}>
                         <Button 
-                            variant="outline-warning" // Kontrastno dugme za tamnu pozadinu
-                            className="w-100 fw-bold" 
+                           
+                            variant="primary" 
+                            className="w-100 fw-bold rounded-pill" 
                             onClick={handleLogout}
                         >
                             Log Out
@@ -82,9 +85,9 @@ function DashboardLayout({ role, children }) {
                 </Col>
 
                 {/* GLAVNI SADRŽAJ */}
-                <Col md={9} className="p-4 bg-light">
-                    <div className="page-header">
-                        <h1 className="display-6">{getRoleTitle(role)} Kontrolna ploča</h1>
+                <Col md={9} className="p-5 bg-light"> 
+                    <div className="page-header border-bottom mb-4 pb-2"> 
+                        <h1 className="display-5 text-primary fw-light">{getRoleTitle(role)} kontrolna ploča</h1> 
                     </div>
                     
                     {children}

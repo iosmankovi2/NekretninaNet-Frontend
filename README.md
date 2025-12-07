@@ -1,16 +1,76 @@
-# React + Vite
+#  NekretninaNet - Frontend aplikacija
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Ovaj projekat predstavlja frontend web aplikaciju za oglašavanje i upravljanje nekretninama. Aplikacija je izgrađena koristeći moderan **React + Vite** setup, s naglaskom na čist, minimalistički dizajn i responzivnost postignutu putem **React-Bootstrap** biblioteke.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 🛠️ Tehnički detalji okruženja
 
-## React Compiler
+Ovaj frontend je baziran na standardnom **Vite** predlošku.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Kategorija | Tehnologija | Svrha |
+| :--- | :--- | :--- |
+| **Glavni Framework** | React | Izgradnja korisničkog interfejsa. |
+| **Build Alat** | Vite | Brzo pokretanje, dev server i Hot Module Replacement (HMR). |
+| **Stilizacija** | React-Bootstrap | Responzivan UI i gotove komponente. |
+| **Rutiranje** | React Router DOM | Upravljanje navigacijom i rutama. |
+| **Plugini** | @vitejs/plugin-react (ili SWC) | Omogućava **Fast Refresh** za brzi razvoj. |
+| **Boja Akcenta** | Plava (`primary`) | Glavna boja brenda za tastere, linkove i aktivne elemente. |
 
-## Expanding the ESLint configuration
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+
+## Instalacija i pokretanje
+
+### Preduslovi
+
+* **Node.js** (preporučena LTS verzija)
+* **npm** ili **Yarn**
+
+### Koraci
+
+1.  **Pozicionirajte se** u korijenski folder projekta.
+
+2.  **Instalirajte zavisnosti:**
+    ```bash
+    npm install
+    # ili yarn install
+    ```
+
+3.  **Pokrenite aplikaciju:**
+    ```bash
+    npm run dev
+    # ili yarn dev
+    ```
+
+Aplikacija će se pokrenuti na lokalnom razvojnom serveru, najčešće dostupnom na adresi: `http://localhost:5173`.
+
+---
+
+
+### 1. Javne stranice (Header navigacija)
+
+| Naziv Stranice | Ruta (URL) | Opis |
+| :--- | :--- | :--- |
+| **Početna** | `/` | Stranica za brzu pretragu i pregled najnovije ponude. |
+| **Oglasi** | `/oglasi` | Pregled svih dostupnih nekretnina sa opcijama filtriranja. |
+| **Prijava** | `/login` | Stranica za prijavu korisnika. |
+| **Registracija** | `/registration` | Stranica za kreiranje novog korisničkog računa. |
+
+### 2. Dashboardi (Zaštićene kontrolne ploče)
+
+| Uloga | Glavna Ruta (URL) | Ključna Funkcionalnost |
+| :--- | :--- | :--- |
+| **Administrator** | `/admin/dashboard` | Upravljanje korisnicima podrške (simulirane CRUD operacije). |
+| **Podrška** | `/support/dashboard` | Upravljanje računima korisnika, obrada zahtjeva i recenzija (organizovano kroz kartice). |
+| **Korisnik** | `/user/dashboard` | Upravljanje ličnim oglasima, pregled računa i upita (organizovano kroz kartice). |
+
+---
+
+## Simulacija Interakcija
+
+Sve interakcije s podacima su **simulirane** na frontend nivou.
+
+1.  **Forme:** Podaci iz **Registracije** i **Prijave** se ispisuju u **konzolu** (Developer Tools).
+2.  **Dashboard Akcije:** Klikom na dugmad poput "Ažuriraj", "Obriši" ili "Kreiraj" pokreće se **`alert()`** poruka na ekranu, potvrđujući simuliranu akciju.
+3.  **Prijava/Odjava:** Nakon (simulirane) Prijave, korisnik se preusmjerava na `/user/dashboard`. Odjava preusmjerava korisnika nazad na `/login`.

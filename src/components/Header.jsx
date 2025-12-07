@@ -4,13 +4,11 @@ import { Link, useNavigate } from 'react-router-dom';
 
 function Header() {
     // NAPOMENA: U pravoj aplikaciji, ovdje bismo provjeravali da li je korisnik prijavljen
-    // i na osnovu toga prikazivali Log In/Registration ili Log Out.
-    const isUserLoggedIn = false; // Postavite na true za simulaciju
-    const userRole = 'GUEST'; // Može biti 'ADMIN', 'SUPPORT', 'REGISTERED', 'GUEST'
+    const isUserLoggedIn = false; 
+    const userRole = 'GUEST'; 
     const navigate = useNavigate();
 
     const handleLogout = () => {
-        // Logika za odjavu (brisanje tokena, itd.)
         console.log('Odjava korisnika...');
         navigate('/login');
     };
@@ -24,10 +22,34 @@ function Header() {
         }
     };
 
-    const dashboardPath = getDashboardLink(userRole);
+ 
+    const authControls = isUserLoggedIn ? (
+        <>
+            {userRole !== 'GUEST' && (
+                <Nav.Link as={Link} to={getDashboardLink(userRole)} className="text-dark me-2 fw-medium">
+                    Dashboard
+                </Nav.Link>
+            )}
+            <Button variant="outline-primary" size="sm" className="fw-bold" onClick={handleLogout}>
+                Log Out
+            </Button>
+        </>
+    ) : (
+        <>
+            <Nav.Link as={Link} to="/login" className="me-2 text-dark fw-medium">
+                Log In
+            </Nav.Link>
+            <Nav.Link as={Link} to="/registration">
+                 <Button variant="primary" size="sm" className="fw-bold rounded-pill px-3">
+                    Registration
+                 </Button>
+            </Nav.Link>
+        </>
+    );
 
     return (
-      <Navbar bg="white" expand="lg" className="shadow-custom sticky-top">
+       
+        <Navbar bg="white" expand="lg" className="border-bottom sticky-top">
             <Container>
                 <Navbar.Brand as={Link} to="/" className="text-primary fw-bold fs-4">
                     NekretninaNet
@@ -36,24 +58,13 @@ function Header() {
                 <Navbar.Collapse id="basic-navbar-nav">
                     <Nav className="ms-auto align-items-center">
                         
-                        {/* JAVNE RUTE */}
-                        <Nav.Link as={Link} to="/oglasi" className="text-secondary fw-medium">
+                        <Nav.Link as={Link} to="/oglasi" className="text-dark fw-medium me-3">
                             Oglasi
                         </Nav.Link>
                         
-                        {/* LOG IN / REGISTRATION */}
-                        {/* ... (logika za prikaz) ... */}
-                        <Nav.Link as={Link} to="/login" className="me-2 fw-medium">
-                            Log In
-                        </Nav.Link>
-                        <Nav.Link as={Link} to="/registration">
-                             <Button variant="primary" size="sm" className="fw-bold">
-                                Registration
-                            </Button>
-                        </Nav.Link>
-                        
-                        {/* ... (Logika za Dashboard i Log Out) ... */}
-                        
+                       
+                        {authControls}
+
                     </Nav>
                 </Navbar.Collapse>
             </Container>

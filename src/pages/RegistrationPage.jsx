@@ -63,7 +63,7 @@ function RegistrationPage() {
             <Form.Label>Lozinka</Form.Label>
             <Form.Control 
               type="password" 
-              placeholder="Unesite lozinku (Neće se šifrirati u ovoj iteraciji)" 
+              placeholder="Unesite lozinku" 
               value={formData.password} 
               onChange={handleChange} 
               required 

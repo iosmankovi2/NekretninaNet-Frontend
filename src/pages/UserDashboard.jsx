@@ -1,6 +1,6 @@
 import React from 'react';
 import { Card, Button, Tabs, Tab, Row, Col } from 'react-bootstrap';
-import DashboardLayout from '../components/DashboardLayout'; // Uvoz layouta
+import DashboardLayout from '../components/DashboardLayout'; 
 import { useLocation } from 'react-router-dom';
 
 
@@ -10,7 +10,7 @@ const UserDashboard = () => {
     const activeTab = new URLSearchParams(location.search).get('tab') || 'oglasi'; 
 
     return (
-        <DashboardLayout role="USER"> {/* Koristimo Layout */}
+        <DashboardLayout role="USER"> 
 
             <Tabs activeKey={activeTab} id="user-dashboard-tabs" className="mb-3 shadow-sm">
                 

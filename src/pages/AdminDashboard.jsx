@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Card,
   Button,
@@ -7,40 +7,88 @@ import {
   Form,
 } from 'react-bootstrap';
 import DashboardLayout from '../components/DashboardLayout';
-
-// MOCK DATA (later from backend)
-const initialUsers = [
-  { id: 101, username: 'support_ana', name: 'Ana Anić', role: 'Support', status: 'ACTIVE' },
-  { id: 102, username: 'support_petar', name: 'Petar Perić', role: 'Support', status: 'INACTIVE' },
-  { id: 103, username: 'support_maja', name: 'Maja Majić', role: 'Support', status: 'ACTIVE' },
-];
+import api from '../api/api';
 
 const AdminDashboard = () => {
-  const [users, setUsers] = useState(initialUsers);
+  /* ================= STATE ================= */
+  const [users, setUsers] = useState([]);
 
   const [selectedUser, setSelectedUser] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-
-  const [editData, setEditData] = useState({});
-
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-const [newUser, setNewUser] = useState({
-  firstName: '',
-  lastName: '',
-  username: '',
-  password: '',
-  address: '',
-  email: '',
-  phoneNumber: '',
-  userType: 'SUPPORT',
-});
+  const [editData, setEditData] = useState({});
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const [newUser, setNewUser] = useState({
+    firstName: '',
+    lastName: '',
+    username: '',
+    password: '',
+    address: '',
+    email: '',
+    phoneNumber: '',
+    userType: 'SUPPORT',
+  });
+
+  /* ================= LOAD SUPPORT USERS ================= */
+  useEffect(() => {
+    loadSupportUsers();
+  }, []);
+
+  const loadSupportUsers = async () => {
+    try {
+      const res = await api.get('/admin/support-accounts');
+      setUsers(res.data);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to load support users');
+    }
+  };
+
+  /* ================= CREATE ================= */
+  const handleCreateUserChange = (e) => {
+    setNewUser({
+      ...newUser,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleCreateUser = async () => {
+    try {
+      const res = await api.post('/admin/support-accounts', newUser);
+      setUsers(prev => [...prev, res.data]);
+      setShowCreateModal(false);
+      setErrorMessage('');
+      setNewUser({
+        firstName: '',
+        lastName: '',
+        username: '',
+        password: '',
+        address: '',
+        email: '',
+        phoneNumber: '',
+        userType: 'SUPPORT',
+      });
+    } catch (err) {
+      setErrorMessage(
+        err.response?.data?.message ||
+        'Failed to create user'
+      );
+    }
+  };
 
   /* ================= EDIT ================= */
   const openEditModal = (user) => {
     setSelectedUser(user);
-    setEditData(user);
+    setEditData({
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+      address: user.address,
+    });
     setShowEditModal(true);
   };
 
@@ -51,13 +99,23 @@ const [newUser, setNewUser] = useState({
     });
   };
 
-  const handleUpdateUser = () => {
-    // later → PUT /admin/users/{id}
-    const updated = users.map(u =>
-      u.id === selectedUser.id ? editData : u
-    );
-    setUsers(updated);
-    setShowEditModal(false);
+  const handleUpdateUser = async () => {
+    try {
+      const res = await api.patch(
+        `/admin/support-accounts/${selectedUser.username}`,
+        editData
+      );
+
+      setUsers(prev =>
+        prev.map(u =>
+          u.username === selectedUser.username ? res.data : u
+        )
+      );
+
+      setShowEditModal(false);
+    } catch (err) {
+      alert('Failed to update user');
+    }
   };
 
   /* ================= DELETE ================= */
@@ -66,46 +124,23 @@ const [newUser, setNewUser] = useState({
     setShowDeleteModal(true);
   };
 
-  const handleDeleteUser = () => {
-    // later → DELETE /admin/users/{id}
-    const updated = users.filter(u => u.id !== selectedUser.id);
-    setUsers(updated);
-    setShowDeleteModal(false);
+  const handleDeleteUser = async () => {
+    try {
+      await api.delete(
+        `/admin/support-accounts/${selectedUser.username}`
+      );
+
+      setUsers(prev =>
+        prev.filter(u => u.username !== selectedUser.username)
+      );
+
+      setShowDeleteModal(false);
+    } catch (err) {
+      alert('Failed to delete user');
+    }
   };
 
-  const handleCreateUserChange = (e) => {
-  setNewUser({
-    ...newUser,
-    [e.target.name]: e.target.value,
-  });
-};
-
-const handleCreateUser = () => {
-  // later → POST /admin/users
-  const createdUser = {
-    id: Date.now(),
-    username: newUser.username,
-    name: `${newUser.firstName} ${newUser.lastName}`,
-    role: newUser.userType,
-    status: 'ACTIVE',
-  };
-
-  setUsers([...users, createdUser]);
-
-  setShowCreateModal(false);
-  setNewUser({
-    firstName: '',
-    lastName: '',
-    username: '',
-    password: '',
-    address: '',
-    email: '',
-    phoneNumber: '',
-    userType: 'SUPPORT',
-  });
-};
-
-
+  /* ================= UI ================= */
   return (
     <DashboardLayout role="ADMIN">
       <Card className="p-4 shadow-lg">
@@ -118,7 +153,6 @@ const handleCreateUser = () => {
               <th>Username</th>
               <th>Full Name</th>
               <th>Role</th>
-              <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -128,19 +162,8 @@ const handleCreateUser = () => {
               <tr key={user.id}>
                 <td>{user.id}</td>
                 <td>{user.username}</td>
-                <td>{user.name}</td>
-                <td>{user.role}</td>
-                <td>
-                  <span
-                    className={`badge ${
-                      user.status === 'ACTIVE'
-                        ? 'bg-success'
-                        : 'bg-secondary'
-                    }`}
-                  >
-                    {user.status}
-                  </span>
-                </td>
+                <td>{user.firstName} {user.lastName}</td>
+                <td>SUPPORT</td>
                 <td>
                   <Button
                     variant="warning"
@@ -164,52 +187,108 @@ const handleCreateUser = () => {
           </tbody>
         </Table>
 
-              <Button
-                  variant="success"
-                  className="mt-3 w-auto"
-                  onClick={() => setShowCreateModal(true)}
-              >
-                  + Create New User
-              </Button>
-
+        <Button
+          variant="success"
+          className="mt-3"
+          onClick={() => {
+            setErrorMessage('');
+            setShowCreateModal(true);
+          }}
+        >
+          + Create New User
+        </Button>
       </Card>
+
+      {/* ================= CREATE MODAL ================= */}
+      <Modal show={showCreateModal} onHide={() => setShowCreateModal(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Create New Support User</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          {errorMessage && (
+            <div className="alert alert-danger">{errorMessage}</div>
+          )}
+
+          <Form>
+            <Form.Group className="mb-2">
+              <Form.Label>First Name</Form.Label>
+              <Form.Control name="firstName" value={newUser.firstName} onChange={handleCreateUserChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Last Name</Form.Label>
+              <Form.Control name="lastName" value={newUser.lastName} onChange={handleCreateUserChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Username</Form.Label>
+              <Form.Control name="username" value={newUser.username} onChange={handleCreateUserChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Password</Form.Label>
+              <Form.Control type="password" name="password" value={newUser.password} onChange={handleCreateUserChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Email</Form.Label>
+              <Form.Control type="email" name="email" value={newUser.email} onChange={handleCreateUserChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Phone Number</Form.Label>
+              <Form.Control name="phoneNumber" value={newUser.phoneNumber} onChange={handleCreateUserChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Address</Form.Label>
+              <Form.Control name="address" value={newUser.address} onChange={handleCreateUserChange} />
+            </Form.Group>
+          </Form>
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={handleCreateUser}>
+            Create User
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* ================= EDIT MODAL ================= */}
       <Modal show={showEditModal} onHide={() => setShowEditModal(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title>Update User</Modal.Title>
+          <Modal.Title>Update Support User</Modal.Title>
         </Modal.Header>
 
         <Modal.Body>
           <Form>
-            <Form.Group className="mb-3">
-              <Form.Label>Username</Form.Label>
-              <Form.Control
-                name="username"
-                value={editData.username || ''}
-                onChange={handleEditChange}
-              />
+            <Form.Group className="mb-2">
+              <Form.Label>First Name</Form.Label>
+              <Form.Control name="firstName" value={editData.firstName || ''} onChange={handleEditChange} />
             </Form.Group>
 
-            <Form.Group className="mb-3">
-              <Form.Label>Full Name</Form.Label>
-              <Form.Control
-                name="name"
-                value={editData.name || ''}
-                onChange={handleEditChange}
-              />
+            <Form.Group className="mb-2">
+              <Form.Label>Last Name</Form.Label>
+              <Form.Control name="lastName" value={editData.lastName || ''} onChange={handleEditChange} />
             </Form.Group>
 
-            <Form.Group className="mb-3">
-              <Form.Label>Status</Form.Label>
-              <Form.Select
-                name="status"
-                value={editData.status || ''}
-                onChange={handleEditChange}
-              >
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
-              </Form.Select>
+            <Form.Group className="mb-2">
+              <Form.Label>Email</Form.Label>
+              <Form.Control name="email" value={editData.email || ''} onChange={handleEditChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Phone Number</Form.Label>
+              <Form.Control name="phoneNumber" value={editData.phoneNumber || ''} onChange={handleEditChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Address</Form.Label>
+              <Form.Control name="address" value={editData.address || ''} onChange={handleEditChange} />
             </Form.Group>
           </Form>
         </Modal.Body>
@@ -224,12 +303,8 @@ const handleCreateUser = () => {
         </Modal.Footer>
       </Modal>
 
-      {/* ================= DELETE CONFIRM MODAL ================= */}
-      <Modal
-        show={showDeleteModal}
-        onHide={() => setShowDeleteModal(false)}
-        centered
-      >
+      {/* ================= DELETE MODAL ================= */}
+      <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
         <Modal.Header closeButton>
           <Modal.Title>Confirm Deletion</Modal.Title>
         </Modal.Header>
@@ -248,111 +323,8 @@ const handleCreateUser = () => {
           </Button>
         </Modal.Footer>
       </Modal>
-
-      <Modal
-  show={showCreateModal}
-  onHide={() => setShowCreateModal(false)}
-  centered
->
-  <Modal.Header closeButton>
-    <Modal.Title>Create New User</Modal.Title>
-  </Modal.Header>
-
-  <Modal.Body>
-    <Form>
-      <Form.Group className="mb-2">
-        <Form.Label>First Name</Form.Label>
-        <Form.Control
-          name="firstName"
-          value={newUser.firstName}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>Last Name</Form.Label>
-        <Form.Control
-          name="lastName"
-          value={newUser.lastName}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>Username</Form.Label>
-        <Form.Control
-          name="username"
-          value={newUser.username}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>Password</Form.Label>
-        <Form.Control
-          type="password"
-          name="password"
-          value={newUser.password}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>Email</Form.Label>
-        <Form.Control
-          type="email"
-          name="email"
-          value={newUser.email}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>Phone Number</Form.Label>
-        <Form.Control
-          name="phoneNumber"
-          value={newUser.phoneNumber}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>Address</Form.Label>
-        <Form.Control
-          name="address"
-          value={newUser.address}
-          onChange={handleCreateUserChange}
-        />
-      </Form.Group>
-
-      <Form.Group className="mb-2">
-        <Form.Label>User Type</Form.Label>
-        <Form.Select
-          name="userType"
-          value={newUser.userType}
-          onChange={handleCreateUserChange}
-        >
-          <option value="ADMIN">Admin</option>
-          <option value="SUPPORT">Support</option>
-          <option value="USER">User</option>
-        </Form.Select>
-      </Form.Group>
-    </Form>
-  </Modal.Body>
-
-  <Modal.Footer>
-    <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
-      Cancel
-    </Button>
-    <Button variant="primary" onClick={handleCreateUser}>
-      Create User
-    </Button>
-  </Modal.Footer>
-</Modal>
-
     </DashboardLayout>
   );
-  
 };
 
 export default AdminDashboard;

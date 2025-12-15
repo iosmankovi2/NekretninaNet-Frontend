@@ -9,6 +9,7 @@ import {
   ListGroup,
 } from 'react-bootstrap';
 import { useParams, useNavigate } from 'react-router-dom';
+import api from '../api/api';
 
 const RealEstateDetailsPage = () => {
   const { id } = useParams();
@@ -25,71 +26,85 @@ const RealEstateDetailsPage = () => {
 
   /* ================= LOAD DATA ================= */
   useEffect(() => {
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const foundAd = ads.find(a => a.id === Number(id));
-    setAd(foundAd);
-    setEditData(foundAd);
-
-    const storedInquiries =
-      JSON.parse(localStorage.getItem(`inquiries_${id}`)) || [];
-    setInquiries(storedInquiries);
+    loadAd();
+    loadInquiries();
   }, [id]);
 
-  if (!ad) return <p className="text-center mt-5">Ad not found.</p>;
+  const loadAd = async () => {
+    try {
+      const res = await api.get(`/real-estates/${id}`);
+      setAd(res.data);
+      setEditData(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const loadInquiries = async () => {
+    try {
+      const res = await api.get(`/user/real-estate-queries/${id}`);
+      setInquiries(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  if (!ad) {
+    return <p className="text-center mt-5">Ad not found.</p>;
+  }
 
   /* ================= EDIT ================= */
   const handleEditChange = (e) => {
     setEditData({ ...editData, [e.target.name]: e.target.value });
   };
 
-  const handleSaveEdit = () => {
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const updatedAds = ads.map(a =>
-      a.id === ad.id ? { ...a, ...editData } : a
-    );
+  const handleSaveEdit = async () => {
+    try {
+      await api.patch(`/real-estates/${ad.id}`, {
+        title: editData.title,
+        location: editData.location,
+        price: editData.price,
+        area: editData.area,
+        yearBuilt: editData.yearBuilt,
+        description: editData.description,
+      });
 
-    localStorage.setItem('myAds', JSON.stringify(updatedAds));
-    setAd(editData);
-    setShowEditModal(false);
-  };
-
-  /* ================= ACTIVATE / DEACTIVATE ================= */
-  const toggleStatus = () => {
-    const newStatus = ad.status === 'PUBLISHED' ? 'DEACTIVATED' : 'PUBLISHED';
-
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const updatedAds = ads.map(a =>
-      a.id === ad.id ? { ...a, status: newStatus } : a
-    );
-
-    localStorage.setItem('myAds', JSON.stringify(updatedAds));
-    setAd({ ...ad, status: newStatus });
+      setShowEditModal(false);
+      loadAd();
+    } catch (err) {
+      alert('Failed to update ad');
+    }
   };
 
   /* ================= DELETE ================= */
-  const handleDelete = () => {
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const updated = ads.filter(a => a.id !== ad.id);
-    localStorage.setItem('myAds', JSON.stringify(updated));
-    navigate('/user/dashboard?tab=ads');
+  const handleDelete = async () => {
+    if (!window.confirm('Are you sure you want to delete this ad?')) return;
+
+    try {
+      await api.delete(`/real-estates/${ad.id}`);
+      navigate('/user/dashboard?tab=ads');
+    } catch (err) {
+      alert('Failed to delete ad');
+    }
   };
 
-  /* ================= INQUIRIES ================= */
-  const handleAnswerSubmit = () => {
-    const updated = inquiries.map(i =>
-      i.id === selectedInquiry.id
-        ? { ...i, answer, answered: true }
-        : i
-    );
+  /* ================= ANSWER INQUIRY ================= */
+  const handleAnswerSubmit = async () => {
+    try {
+      await api.patch(`/user/real-estate-queries/${selectedInquiry.id}`, {
+        response: answer,
+      });
 
-    setInquiries(updated);
-    localStorage.setItem(`inquiries_${id}`, JSON.stringify(updated));
-    setSelectedInquiry(null);
-    setAnswer('');
+      setSelectedInquiry(null);
+      setAnswer('');
+      loadInquiries();
+    } catch (err) {
+      alert('Failed to send answer');
+    }
   };
 
   const sortedInquiries = [...inquiries].sort(
-    (a, b) => b.answered - a.answered
+    (a, b) => new Date(b.queryDate) - new Date(a.queryDate)
   );
 
   return (
@@ -109,7 +124,7 @@ const RealEstateDetailsPage = () => {
 
         <p>
           <strong>Status:</strong>{' '}
-          <Badge bg={ad.status === 'PUBLISHED' ? 'success' : 'secondary'}>
+          <Badge bg={ad.status === 'ACTIVE' ? 'success' : 'secondary'}>
             {ad.status}
           </Badge>
         </p>
@@ -117,13 +132,6 @@ const RealEstateDetailsPage = () => {
         <div className="d-flex gap-2 mt-3">
           <Button variant="warning" onClick={() => setShowEditModal(true)}>
             Edit
-          </Button>
-
-          <Button
-            variant={ad.status === 'PUBLISHED' ? 'secondary' : 'success'}
-            onClick={toggleStatus}
-          >
-            {ad.status === 'PUBLISHED' ? 'Deactivate' : 'Activate'}
           </Button>
 
           <Button variant="danger" onClick={handleDelete}>
@@ -135,7 +143,7 @@ const RealEstateDetailsPage = () => {
       {/* ================= REVIEWS ================= */}
       <Card className="p-4 shadow-sm mb-4">
         <h5>Reviews</h5>
-        <p className="text-muted">No reviews available.</p>
+        <p className="text-muted">Reviews are displayed on listing page.</p>
       </Card>
 
       {/* ================= INQUIRIES ================= */}
@@ -151,13 +159,11 @@ const RealEstateDetailsPage = () => {
                 key={inquiry.id}
                 action
                 onClick={() => setSelectedInquiry(inquiry)}
-                className={`d-flex justify-content-between ${
-                  inquiry.answered ? '' : 'bg-light'
-                }`}
+                className="d-flex justify-content-between"
               >
                 <span>{inquiry.question}</span>
-                <Badge bg={inquiry.answered ? 'success' : 'warning'}>
-                  {inquiry.answered ? 'Answered' : 'Unanswered'}
+                <Badge bg={inquiry.response ? 'success' : 'warning'}>
+                  {inquiry.response ? 'Answered' : 'Pending'}
                 </Badge>
               </ListGroup.Item>
             ))}
@@ -173,53 +179,16 @@ const RealEstateDetailsPage = () => {
 
         <Modal.Body>
           <Form>
-            <Form.Group className="mb-3">
-              <Form.Label>Title</Form.Label>
-              <Form.Control
-                name="title"
-                value={editData.title || ''}
-                onChange={handleEditChange}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Location</Form.Label>
-              <Form.Control
-                name="location"
-                value={editData.location || ''}
-                onChange={handleEditChange}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Price</Form.Label>
-              <Form.Control
-                type="number"
-                name="price"
-                value={editData.price || ''}
-                onChange={handleEditChange}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Area (m²)</Form.Label>
-              <Form.Control
-                type="number"
-                name="area"
-                value={editData.area || ''}
-                onChange={handleEditChange}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Year Built</Form.Label>
-              <Form.Control
-                type="number"
-                name="yearBuilt"
-                value={editData.yearBuilt || ''}
-                onChange={handleEditChange}
-              />
-            </Form.Group>
+            {['title', 'location', 'price', 'area', 'yearBuilt'].map(field => (
+              <Form.Group className="mb-3" key={field}>
+                <Form.Label>{field}</Form.Label>
+                <Form.Control
+                  name={field}
+                  value={editData[field] || ''}
+                  onChange={handleEditChange}
+                />
+              </Form.Group>
+            ))}
 
             <Form.Group>
               <Form.Label>Description</Form.Label>
@@ -245,11 +214,7 @@ const RealEstateDetailsPage = () => {
       </Modal>
 
       {/* ================= ANSWER MODAL ================= */}
-      <Modal
-        show={!!selectedInquiry}
-        onHide={() => setSelectedInquiry(null)}
-        centered
-      >
+      <Modal show={!!selectedInquiry} onHide={() => setSelectedInquiry(null)} centered>
         <Modal.Header closeButton>
           <Modal.Title>Answer Inquiry</Modal.Title>
         </Modal.Header>

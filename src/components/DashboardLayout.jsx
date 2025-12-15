@@ -6,7 +6,7 @@ function DashboardLayout({ role, children }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const getRoleTitle = role => {
+  const getRoleTitle = (role) => {
     switch (role) {
       case 'ADMIN':
         return 'Administrator';
@@ -19,12 +19,16 @@ function DashboardLayout({ role, children }) {
     }
   };
 
+  // ✅ ISPRAVAN LOGOUT (bez fake endpointa)
   const handleLogout = () => {
-    console.log(`${role} logout`);
+    localStorage.removeItem('token');
+    localStorage.removeItem('userType');
+    localStorage.removeItem('username');
+
     navigate('/login');
   };
 
-  const getNavItems = role => {
+  const getNavItems = (role) => {
     if (role === 'ADMIN') {
       return [
         { path: '/admin/dashboard', name: 'User Management' },
@@ -64,8 +68,10 @@ function DashboardLayout({ role, children }) {
             NekretninaNet
           </h3>
 
-          <p className="text-muted small mb-4 border-bottom pb-2"
-            style={{ marginTop: '50px' }}>
+          <p
+            className="text-muted small mb-4 border-bottom pb-2"
+            style={{ marginTop: '50px' }}
+          >
             {getRoleTitle(role)}
           </p>
 

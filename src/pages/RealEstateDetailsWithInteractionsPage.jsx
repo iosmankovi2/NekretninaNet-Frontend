@@ -8,145 +8,87 @@ import {
   Form,
   ListGroup,
 } from 'react-bootstrap';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import api from '../api/api'; 
 
 const RealEstateDetailsWithInteractionsPage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
 
-  /* ===== MOCK LOGGED USER ===== */
-  const loggedUser = {
-    id: 2,
-    name: 'Regular User',
-  };
+  const userId = localStorage.getItem('userId'); 
+  const role = localStorage.getItem('role');
 
   const [ad, setAd] = useState(null);
-  const [inquiries, setInquiries] = useState([]);
-  const [reviews, setReviews] = useState([]);
+  const [requests, setRequests] = useState([]);
 
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editData, setEditData] = useState({});
+  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [requestMessage, setRequestMessage] = useState('');
 
-  const [selectedInquiry, setSelectedInquiry] = useState(null);
+  const [selectedRequest, setSelectedRequest] = useState(null);
   const [answer, setAnswer] = useState('');
-
-  const [showInquiryModal, setShowInquiryModal] = useState(false);
-  const [newInquiry, setNewInquiry] = useState('');
-
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [newReview, setNewReview] = useState('');
 
   /* ================= LOAD DATA ================= */
   useEffect(() => {
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const foundAd = ads.find(a => a.id === Number(id));
+    loadAd();
+    loadRequests();
+  }, []);
 
-    setAd(foundAd);
-    setEditData(foundAd);
-
-    const storedInquiries =
-      JSON.parse(localStorage.getItem(`inquiries_${id}`)) || [];
-    setInquiries(storedInquiries);
-
-    const storedReviews =
-      JSON.parse(localStorage.getItem(`reviews_${id}`)) || [];
-    setReviews(storedReviews);
-  }, [id]);
-
-  if (!ad) return <p className="text-center mt-5">Ad not found.</p>;
-
-  const isOwner = ad.ownerId === loggedUser.id;
-
-  /* ================= EDIT ================= */
-  const handleEditChange = (e) => {
-    setEditData({ ...editData, [e.target.name]: e.target.value });
+  const loadAd = async () => {
+    try {
+      const res = await api.get(`/real-estates/${id}`);
+      setAd(res.data);
+    } catch (err) {
+      console.error('Failed to load real estate');
+    }
   };
 
-  const handleSaveEdit = () => {
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const updatedAds = ads.map(a =>
-      a.id === ad.id ? { ...a, ...editData } : a
-    );
+  const loadRequests = async () => {
+    if (!userId) return;
 
-    localStorage.setItem('myAds', JSON.stringify(updatedAds));
-    setAd(editData);
-    setShowEditModal(false);
+    try {
+      const res = await api.get(`/user/support-request/${userId}`);
+      setRequests(res.data);
+    } catch (err) {
+      console.error('Failed to load support requests');
+    }
   };
 
-  /* ================= ACTIVATE / DEACTIVATE ================= */
-  const toggleStatus = () => {
-    const newStatus = ad.status === 'PUBLISHED' ? 'DEACTIVATED' : 'PUBLISHED';
+  /* ================= SEND REQUEST ================= */
+  const handleSendRequest = async () => {
+    try {
+      await api.post(`/user/support-request/${userId}`, {
+        message: requestMessage,
+      });
 
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const updatedAds = ads.map(a =>
-      a.id === ad.id ? { ...a, status: newStatus } : a
-    );
-
-    localStorage.setItem('myAds', JSON.stringify(updatedAds));
-    setAd({ ...ad, status: newStatus });
+      setRequestMessage('');
+      setShowRequestModal(false);
+      loadRequests();
+    } catch (err) {
+      console.error('Failed to send request');
+    }
   };
 
-  /* ================= DELETE ================= */
-  const handleDelete = () => {
-    const ads = JSON.parse(localStorage.getItem('myAds')) || [];
-    const updated = ads.filter(a => a.id !== ad.id);
-    localStorage.setItem('myAds', JSON.stringify(updated));
-    navigate('/user/dashboard?tab=ads');
+  /* ================= ANSWER REQUEST (SUPPORT) ================= */
+  const handleSendAnswer = async () => {
+    try {
+      await api.post(
+        `/support/support-request/${selectedRequest.id}/answer`,
+        { answer }
+      );
+
+      setAnswer('');
+      setSelectedRequest(null);
+      loadRequests();
+    } catch (err) {
+      console.error('Failed to send answer');
+    }
   };
 
-  /* ================= INQUIRIES ================= */
-  const handleAnswerSubmit = () => {
-    const updated = inquiries.map(i =>
-      i.id === selectedInquiry.id
-        ? { ...i, answer, answered: true }
-        : i
-    );
-
-    setInquiries(updated);
-    localStorage.setItem(`inquiries_${id}`, JSON.stringify(updated));
-    setSelectedInquiry(null);
-    setAnswer('');
-  };
-
-  const handleSendInquiry = () => {
-    const inquiry = {
-      id: Date.now(),
-      question: newInquiry,
-      answered: false,
-      answer: null,
-      userId: loggedUser.id,
-    };
-
-    const updated = [...inquiries, inquiry];
-    setInquiries(updated);
-    localStorage.setItem(`inquiries_${id}`, JSON.stringify(updated));
-    setShowInquiryModal(false);
-    setNewInquiry('');
-  };
-
-  const sortedInquiries = [...inquiries].sort(
-    (a, b) => b.answered - a.answered
-  );
-
-  /* ================= REVIEWS ================= */
-  const handleAddReview = () => {
-    const review = {
-      id: Date.now(),
-      text: newReview,
-      user: loggedUser.name,
-    };
-
-    const updated = [...reviews, review];
-    setReviews(updated);
-    localStorage.setItem(`reviews_${id}`, JSON.stringify(updated));
-    setShowReviewModal(false);
-    setNewReview('');
-  };
+  if (!ad) return <p className="text-center mt-5">Loading...</p>;
 
   return (
     <Container className="my-5">
 
-      {/* ================= DETAILS ================= */}
+      {/* ================= REAL ESTATE DETAILS ================= */}
       <Card className="p-4 shadow-sm mb-4">
         <h3>{ad.title}</h3>
         <p className="text-muted">{ad.location}</p>
@@ -154,70 +96,26 @@ const RealEstateDetailsWithInteractionsPage = () => {
         <p><strong>Price:</strong> {ad.price} KM</p>
         <p><strong>Area:</strong> {ad.area} m²</p>
         <p><strong>Description:</strong> {ad.description}</p>
-
-        <Badge bg={ad.status === 'PUBLISHED' ? 'success' : 'secondary'}>
-          {ad.status}
-        </Badge>
-
-        {isOwner && (
-          <div className="d-flex gap-2 mt-3">
-            <Button variant="warning" onClick={() => setShowEditModal(true)}>
-              Edit
-            </Button>
-            <Button onClick={toggleStatus}>
-              {ad.status === 'PUBLISHED' ? 'Deactivate' : 'Activate'}
-            </Button>
-            <Button variant="danger" onClick={handleDelete}>
-              Delete
-            </Button>
-          </div>
-        )}
-
-        {!isOwner && (
-          <div className="d-flex gap-2 mt-3">
-            <Button onClick={() => setShowInquiryModal(true)}>
-              Send Inquiry
-            </Button>
-            <Button variant="outline-primary" onClick={() => setShowReviewModal(true)}>
-              Leave Review
-            </Button>
-          </div>
-        )}
       </Card>
 
-      {/* ================= REVIEWS ================= */}
-      <Card className="p-4 shadow-sm mb-4">
-        <h5>Reviews</h5>
+      {/* ================= USER: SEND SUPPORT REQUEST ================= */}
+      {role === 'USER' && (
+        <Card className="p-4 shadow-sm mb-4">
+          <h5>Requests & Support</h5>
 
-        {reviews.length === 0 ? (
-          <p className="text-muted">No reviews yet.</p>
-        ) : (
-          <ListGroup>
-            {reviews.map(r => (
-              <ListGroup.Item key={r.id}>
-                <strong>{r.user}:</strong> {r.text}
-              </ListGroup.Item>
-            ))}
-          </ListGroup>
-        )}
-      </Card>
+          <Button onClick={() => setShowRequestModal(true)}>
+            Send Support Request
+          </Button>
 
-      {/* ================= INQUIRIES (OWNER ONLY) ================= */}
-      {isOwner && (
-        <Card className="p-4 shadow-sm">
-          <h5>Inquiries</h5>
-
-          <ListGroup>
-            {sortedInquiries.map(inquiry => (
+          <ListGroup className="mt-3">
+            {requests.map(r => (
               <ListGroup.Item
-                key={inquiry.id}
-                action
-                onClick={() => setSelectedInquiry(inquiry)}
+                key={r.id}
                 className="d-flex justify-content-between"
               >
-                {inquiry.question}
-                <Badge bg={inquiry.answered ? 'success' : 'warning'}>
-                  {inquiry.answered ? 'Answered' : 'Pending'}
+                {r.message}
+                <Badge bg={r.status === 'ANSWERED' ? 'success' : 'warning'}>
+                  {r.status}
                 </Badge>
               </ListGroup.Item>
             ))}
@@ -225,62 +123,66 @@ const RealEstateDetailsWithInteractionsPage = () => {
         </Card>
       )}
 
-      {/* ================= MODALS ================= */}
+      {/* ================= SUPPORT: ANSWER REQUEST ================= */}
+      {role === 'SUPPORT' && (
+        <Card className="p-4 shadow-sm">
+          <h5>Support Requests</h5>
 
-      {/* SEND INQUIRY */}
-      <Modal show={showInquiryModal} onHide={() => setShowInquiryModal(false)} centered>
+          <ListGroup>
+            {requests.map(r => (
+              <ListGroup.Item
+                key={r.id}
+                action
+                onClick={() => setSelectedRequest(r)}
+                className="d-flex justify-content-between"
+              >
+                {r.message}
+                <Badge bg={r.status === 'ANSWERED' ? 'success' : 'warning'}>
+                  {r.status}
+                </Badge>
+              </ListGroup.Item>
+            ))}
+          </ListGroup>
+        </Card>
+      )}
+
+      {/* ================= SEND REQUEST MODAL ================= */}
+      <Modal show={showRequestModal} onHide={() => setShowRequestModal(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title>Send Inquiry</Modal.Title>
+          <Modal.Title>Send Support Request</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form.Control
             as="textarea"
             rows={3}
-            value={newInquiry}
-            onChange={(e) => setNewInquiry(e.target.value)}
+            value={requestMessage}
+            onChange={e => setRequestMessage(e.target.value)}
           />
         </Modal.Body>
         <Modal.Footer>
-          <Button onClick={handleSendInquiry}>Send</Button>
+          <Button onClick={handleSendRequest}>Send</Button>
         </Modal.Footer>
       </Modal>
 
-      {/* ADD REVIEW */}
-      <Modal show={showReviewModal} onHide={() => setShowReviewModal(false)} centered>
+      {/* ================= ANSWER MODAL ================= */}
+      <Modal show={!!selectedRequest} onHide={() => setSelectedRequest(null)} centered>
         <Modal.Header closeButton>
-          <Modal.Title>Leave Review</Modal.Title>
+          <Modal.Title>Answer Request</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <Form.Control
-            as="textarea"
-            rows={3}
-            value={newReview}
-            onChange={(e) => setNewReview(e.target.value)}
-          />
-        </Modal.Body>
-        <Modal.Footer>
-          <Button onClick={handleAddReview}>Submit</Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* ANSWER INQUIRY */}
-      <Modal show={!!selectedInquiry} onHide={() => setSelectedInquiry(null)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Answer Inquiry</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p><strong>Question:</strong> {selectedInquiry?.question}</p>
+          <p><strong>Question:</strong> {selectedRequest?.message}</p>
           <Form.Control
             as="textarea"
             rows={3}
             value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
+            onChange={e => setAnswer(e.target.value)}
           />
         </Modal.Body>
         <Modal.Footer>
-          <Button onClick={handleAnswerSubmit}>Send Answer</Button>
+          <Button onClick={handleSendAnswer}>Send Answer</Button>
         </Modal.Footer>
       </Modal>
+
     </Container>
   );
 };

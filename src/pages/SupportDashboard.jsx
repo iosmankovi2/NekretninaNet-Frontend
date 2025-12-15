@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Card,
   Button,
@@ -11,22 +11,7 @@ import {
 } from 'react-bootstrap';
 import DashboardLayout from '../components/DashboardLayout';
 import { useLocation } from 'react-router-dom';
-
-/* ================= MOCK DATA ================= */
-const initialUsers = [
-  { id: 1, username: 'user_mirza', firstName: 'Mirza', lastName: 'Mirić', role: 'USER', status: 'ACTIVE' },
-  { id: 2, username: 'support_almir', firstName: 'Almir', lastName: 'Almić', role: 'SUPPORT', status: 'ACTIVE' },
-];
-
-const initialReviews = [
-  { id: 1, property: 'Apartment Center', username: 'user_mirza', comment: 'Too noisy.' },
-  { id: 2, property: 'House Village', username: 'user_lejla', comment: 'Nice location.' },
-];
-
-const initialRequests = [
-  { id: 1, user: 'Marko M.', question: 'Problem with password', answer: null },
-  { id: 2, user: 'Jelena J.', question: 'Question about ad #101', answer: 'Resolved.' },
-];
+import api from '../api/api';
 
 const SupportDashboard = () => {
   const location = useLocation();
@@ -34,15 +19,16 @@ const SupportDashboard = () => {
     new URLSearchParams(location.search).get('tab') || 'accounts';
 
   /* ================= STATE ================= */
-  const [users, setUsers] = useState(initialUsers);
-  const [reviews, setReviews] = useState(initialReviews);
-  const [requests, setRequests] = useState(initialRequests);
+  const [users, setUsers] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [requests, setRequests] = useState([]);
 
   const [selected, setSelected] = useState(null);
   const [modalType, setModalType] = useState(null);
+  const [answerText, setAnswerText] = useState('');
 
   const [search, setSearch] = useState({ property: '', username: '' });
-  const [answerText, setAnswerText] = useState('');
+  const [error, setError] = useState('');
 
   /* ================= HELPERS ================= */
   const openModal = (type, data = null) => {
@@ -56,47 +42,116 @@ const SupportDashboard = () => {
     setAnswerText('');
   };
 
-  /* ================= USER ACTIONS ================= */
-  const saveUser = () => {
-    setUsers(users.map(u => u.id === selected.id ? selected : u));
-    closeModal();
+  /* ================= LOAD DATA ================= */
+  useEffect(() => {
+    loadUsers();
+    loadReviews();
+    loadRequests();
+  }, []);
+
+  const loadUsers = async () => {
+    try {
+      const res = await api.get('/support/regular-users-accounts');
+      setUsers(res.data);
+    } catch {
+      setError('Failed to load users');
+    }
   };
 
-  const deleteUser = () => {
-    setUsers(users.filter(u => u.id !== selected.id));
-    closeModal();
+  const loadReviews = async () => {
+    try {
+      const res = await api.get('/support/reviews');
+      setReviews(res.data);
+    } catch {
+      setError('Failed to load reviews');
+    }
+  };
+
+  const loadRequests = async () => {
+    try {
+      const res = await api.get('/support/requests');
+      setRequests(res.data);
+    } catch {
+      setError('Failed to load requests');
+    }
+  };
+
+  /* ================= USER ACTIONS ================= */
+  const saveUser = async () => {
+    try {
+      await api.patch(
+        `/support/regular-users-accounts/${selected.username}`,
+        selected
+      );
+
+      setUsers(users.map(u =>
+        u.username === selected.username ? selected : u
+      ));
+      closeModal();
+    } catch {
+      alert('Failed to update user');
+    }
+  };
+
+  const deleteUser = async () => {
+    try {
+      await api.delete(
+        `/support/regular-users-accounts/${selected.username}`
+      );
+
+      setUsers(users.filter(u => u.username !== selected.username));
+      closeModal();
+    } catch {
+      alert('Failed to delete user');
+    }
   };
 
   /* ================= REVIEW ACTIONS ================= */
-  const deleteReview = () => {
-    setReviews(reviews.filter(r => r.id !== selected.id));
-    closeModal();
+  const deleteReview = async () => {
+    try {
+      await api.delete(`/support/review/${selected.id}`);
+      setReviews(reviews.filter(r => r.id !== selected.id));
+      closeModal();
+    } catch {
+      alert('Failed to delete review');
+    }
   };
 
   /* ================= REQUEST ACTIONS ================= */
-  const sendAnswer = () => {
-    setRequests(
-      requests.map(r =>
-        r.id === selected.id ? { ...r, answer: answerText } : r
-      )
-    );
-    closeModal();
+  const sendAnswer = async () => {
+    try {
+      const res = await api.patch(
+        `/support/request/${selected.id}`,
+        { answer: answerText }
+      );
+
+      setRequests(
+        requests.map(r =>
+          r.id === selected.id ? res.data : r
+        )
+      );
+      closeModal();
+    } catch {
+      alert('Failed to send answer');
+    }
   };
 
   const filteredReviews = reviews.filter(
     r =>
-      r.property.toLowerCase().includes(search.property.toLowerCase()) &&
-      r.username.toLowerCase().includes(search.username.toLowerCase())
+      r.property?.toLowerCase().includes(search.property.toLowerCase()) &&
+      r.username?.toLowerCase().includes(search.username.toLowerCase())
   );
 
   return (
     <DashboardLayout role="SUPPORT">
+      {error && <p className="text-danger">{error}</p>}
+
       <Tabs activeKey={activeTab} className="mb-3 shadow-sm">
 
         {/* ================= ACCOUNTS ================= */}
         <Tab eventKey="accounts" title="Accounts">
           <Card className="p-4 shadow-sm">
-            <h4>User & Support Accounts</h4>
+            <h4>User Accounts</h4>
 
             <Table striped bordered hover className="mt-3">
               <thead>
@@ -105,7 +160,6 @@ const SupportDashboard = () => {
                   <th>Username</th>
                   <th>Name</th>
                   <th>Role</th>
-                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -116,11 +170,6 @@ const SupportDashboard = () => {
                     <td>{u.username}</td>
                     <td>{u.firstName} {u.lastName}</td>
                     <td>{u.role}</td>
-                    <td>
-                      <Badge bg={u.status === 'ACTIVE' ? 'success' : 'secondary'}>
-                        {u.status}
-                      </Badge>
-                    </td>
                     <td>
                       <Button size="sm" variant="warning" className="me-2"
                         onClick={() => openModal('editUser', { ...u })}>
@@ -139,7 +188,7 @@ const SupportDashboard = () => {
         </Tab>
 
         {/* ================= REVIEWS ================= */}
-        <Tab eventKey="reviews" title="Reviews">
+        <Tab eventKey="recenzije" title="Reviews">
           <Card className="p-4 shadow-sm">
             <h4>Review Management</h4>
 
@@ -187,7 +236,7 @@ const SupportDashboard = () => {
         </Tab>
 
         {/* ================= REQUESTS ================= */}
-        <Tab eventKey="requests" title="Support Requests">
+        <Tab eventKey="zahtjevi" title="Support Requests">
           <Card className="p-4 shadow-sm">
             <h4>Support Requests</h4>
 
@@ -205,11 +254,11 @@ const SupportDashboard = () => {
                 {requests.map(r => (
                   <tr key={r.id}>
                     <td>{r.id}</td>
-                    <td>{r.user}</td>
+                    <td>{r.username}</td>
                     <td>{r.question}</td>
                     <td>
                       <Badge bg={r.answer ? 'success' : 'warning'}>
-                        {r.answer ? 'Answered' : 'Pending'}
+                        {r.answer ? 'ANSWERED' : 'PENDING'}
                       </Badge>
                     </td>
                     <td>
@@ -238,12 +287,6 @@ const SupportDashboard = () => {
               <Form.Control className="mb-2"
                 value={selected.lastName}
                 onChange={e => setSelected({ ...selected, lastName: e.target.value })} />
-              <Form.Select
-                value={selected.role}
-                onChange={e => setSelected({ ...selected, role: e.target.value })}>
-                <option>USER</option>
-                <option>SUPPORT</option>
-              </Form.Select>
             </Form>
           )}
         </Modal.Body>

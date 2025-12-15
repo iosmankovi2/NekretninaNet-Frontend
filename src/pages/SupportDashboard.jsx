@@ -1,143 +1,284 @@
-import React from 'react';
-import { Card, Button, Tab, Tabs, Table } from 'react-bootstrap';
-import DashboardLayout from '../components/DashboardLayout'; // Uvoz layouta
+import React, { useState } from 'react';
+import {
+  Card,
+  Button,
+  Tab,
+  Tabs,
+  Table,
+  Modal,
+  Form,
+  Badge,
+} from 'react-bootstrap';
+import DashboardLayout from '../components/DashboardLayout';
 import { useLocation } from 'react-router-dom';
 
-// Hardkodirani podaci za Support i User korisnike
-const manageableUsers = [
-    { id: 1, username: 'user_mirza', name: 'Mirza Mirić', role: 'Korisnik', status: 'Aktivan' },
-    { id: 2, username: 'user_lejla', name: 'Lejla Lejlić', role: 'Korisnik', status: 'Neaktivan' },
-    { id: 3, username: 'support_almir', name: 'Almir Almić', role: 'Podrška', status: 'Aktivan' },
-    { id: 4, username: 'user_neko', name: 'Neko Nakić', role: 'Korisnik', status: 'Aktivan' },
+/* ================= MOCK DATA ================= */
+const initialUsers = [
+  { id: 1, username: 'user_mirza', firstName: 'Mirza', lastName: 'Mirić', role: 'USER', status: 'ACTIVE' },
+  { id: 2, username: 'support_almir', firstName: 'Almir', lastName: 'Almić', role: 'SUPPORT', status: 'ACTIVE' },
 ];
 
-const recenzije = [
-    { id: 1, nekretnina: 'Stan u Centru', komentar: 'Previše bučno.', status: 'Aktivan' },
-    { id: 2, nekretnina: 'Kuća na selu', komentar: 'Fina lokacija.', status: 'Neosnovana' },
-];
-const zahtjevi = [
-    { id: 1, korisnik: 'Marko M.', upit: 'Problem s lozinkom', status: 'Novi' },
-    { id: 2, korisnik: 'Jelena J.', upit: 'Pitanje o oglasu #101', status: 'Obradjen' },
+const initialReviews = [
+  { id: 1, property: 'Apartment Center', username: 'user_mirza', comment: 'Too noisy.' },
+  { id: 2, property: 'House Village', username: 'user_lejla', comment: 'Nice location.' },
 ];
 
+const initialRequests = [
+  { id: 1, user: 'Marko M.', question: 'Problem with password', answer: null },
+  { id: 2, user: 'Jelena J.', question: 'Question about ad #101', answer: 'Resolved.' },
+];
 
 const SupportDashboard = () => {
-    const location = useLocation();
-    const activeTab = new URLSearchParams(location.search).get('tab') || 'racuni'; 
-    
-    // Funkcionalnost za simulaciju akcija (ažuriranje, brisanje, kreiranje)
-    const handleAction = (action, userId = null) => {
-        alert(`${action} akcija pokrenuta za korisnika ID: ${userId || 'Novi korisnik'}`);
-        // Ovdje bi išla stvarna backend logika
-    };
+  const location = useLocation();
+  const activeTab =
+    new URLSearchParams(location.search).get('tab') || 'accounts';
 
+  /* ================= STATE ================= */
+  const [users, setUsers] = useState(initialUsers);
+  const [reviews, setReviews] = useState(initialReviews);
+  const [requests, setRequests] = useState(initialRequests);
 
-    return (
-        <DashboardLayout role="SUPPORT"> 
+  const [selected, setSelected] = useState(null);
+  const [modalType, setModalType] = useState(null);
 
-            <Tabs activeKey={activeTab} id="support-dashboard-tabs" className="mb-3 shadow-sm">
-                
-                {/* === 1. Upravljanje računima (DODANA TABELA) === */}
-                <Tab eventKey="racuni" title="Upravljanje računima">
-                    <Card className="p-4 shadow-sm">
-                        <h4>Upravljanje korisničkim računima (Korisnici i Podrška)</h4>
-                        <p>Prikaz tabele korisničkih računa. Grafički omogućeno **Kreiranje, Ažuriranje i Brisanje**.</p>
+  const [search, setSearch] = useState({ property: '', username: '' });
+  const [answerText, setAnswerText] = useState('');
 
-                        <Table striped bordered hover responsive className="mt-3">
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Korisničko ime</th>
-                                    <th>Ime i Prezime</th>
-                                    <th>Uloga</th>
-                                    <th>Status</th>
-                                    <th>Akcije</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {manageableUsers.map(user => (
-                                    <tr key={user.id}>
-                                        <td>{user.id}</td>
-                                        <td>{user.username}</td>
-                                        <td>{user.name}</td>
-                                        <td>{user.role}</td>
-                                        <td><span className={`badge ${user.status === 'Aktivan' ? 'bg-success' : 'bg-secondary'}`}>{user.status}</span></td>
-                                        <td>
-                                            <Button variant="warning" size="sm" className="me-2" onClick={() => handleAction('Ažuriraj', user.id)}>Ažuriraj</Button>
-                                            <Button variant="danger" size="sm" onClick={() => handleAction('Obriši', user.id)}>Obriši</Button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </Table>
+  /* ================= HELPERS ================= */
+  const openModal = (type, data = null) => {
+    setSelected(data);
+    setModalType(type);
+  };
 
-                        <Button variant="success" className="mt-3 w-auto" onClick={() => handleAction('Kreiraj')}>
-                            + Kreiraj novi korisnički račun
-                        </Button>
-                    </Card>
-                </Tab>
+  const closeModal = () => {
+    setSelected(null);
+    setModalType(null);
+    setAnswerText('');
+  };
 
-                {/* === 2. Upravljanje recenzijama === */}
-                <Tab eventKey="recenzije" title="Upravljanje recenzijama">
-                    <Card className="p-4 shadow-sm">
-                        <h4>Pregled i brisanje recenzija (Hardkodirano)</h4>
-                        <Table striped bordered hover responsive className='mt-3'>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Nekretnina</th>
-                                    <th>Komentar</th>
-                                    <th>Status</th>
-                                    <th>Akcije</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {recenzije.map(recenzija => (
-                                    <tr key={recenzija.id}>
-                                        <td>{recenzija.id}</td>
-                                        <td>{recenzija.nekretnina}</td>
-                                        <td>{recenzija.komentar}</td>
-                                        <td><span className='badge bg-info'>{recenzija.status}</span></td>
-                                        <td><Button variant="danger" size="sm">Obriši/Blokiraj</Button></td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </Table>
-                    </Card>
-                </Tab>
+  /* ================= USER ACTIONS ================= */
+  const saveUser = () => {
+    setUsers(users.map(u => u.id === selected.id ? selected : u));
+    closeModal();
+  };
 
-                {/* === 3. Obrada zahtjeva === */}
-                <Tab eventKey="zahtjevi" title="Obrada zahtjeva">
-                    <Card className="p-4 shadow-sm">
-                        <h4>Obrada zahtjeva za podršku (Hardkodirano)</h4>
-                        <Table striped bordered hover responsive className='mt-3'>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Korisnik</th>
-                                    <th>Upit</th>
-                                    <th>Status</th>
-                                    <th>Akcije</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {zahtjevi.map(zahtjev => (
-                                    <tr key={zahtjev.id}>
-                                        <td>{zahtjev.id}</td>
-                                        <td>{zahtjev.korisnik}</td>
-                                        <td>{zahtjev.upit}</td>
-                                        <td><span className={`badge ${zahtjev.status === 'Novi' ? 'bg-warning' : 'bg-success'}`}>{zahtjev.status}</span></td>
-                                        <td><Button variant="primary" size="sm">Pregledaj/Završi</Button></td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </Table>
-                    </Card>
-                </Tab>
-            </Tabs>
+  const deleteUser = () => {
+    setUsers(users.filter(u => u.id !== selected.id));
+    closeModal();
+  };
 
-        </DashboardLayout>
+  /* ================= REVIEW ACTIONS ================= */
+  const deleteReview = () => {
+    setReviews(reviews.filter(r => r.id !== selected.id));
+    closeModal();
+  };
+
+  /* ================= REQUEST ACTIONS ================= */
+  const sendAnswer = () => {
+    setRequests(
+      requests.map(r =>
+        r.id === selected.id ? { ...r, answer: answerText } : r
+      )
     );
+    closeModal();
+  };
+
+  const filteredReviews = reviews.filter(
+    r =>
+      r.property.toLowerCase().includes(search.property.toLowerCase()) &&
+      r.username.toLowerCase().includes(search.username.toLowerCase())
+  );
+
+  return (
+    <DashboardLayout role="SUPPORT">
+      <Tabs activeKey={activeTab} className="mb-3 shadow-sm">
+
+        {/* ================= ACCOUNTS ================= */}
+        <Tab eventKey="accounts" title="Accounts">
+          <Card className="p-4 shadow-sm">
+            <h4>User & Support Accounts</h4>
+
+            <Table striped bordered hover className="mt-3">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Username</th>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map(u => (
+                  <tr key={u.id}>
+                    <td>{u.id}</td>
+                    <td>{u.username}</td>
+                    <td>{u.firstName} {u.lastName}</td>
+                    <td>{u.role}</td>
+                    <td>
+                      <Badge bg={u.status === 'ACTIVE' ? 'success' : 'secondary'}>
+                        {u.status}
+                      </Badge>
+                    </td>
+                    <td>
+                      <Button size="sm" variant="warning" className="me-2"
+                        onClick={() => openModal('editUser', { ...u })}>
+                        Update
+                      </Button>
+                      <Button size="sm" variant="danger"
+                        onClick={() => openModal('deleteUser', u)}>
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
+        </Tab>
+
+        {/* ================= REVIEWS ================= */}
+        <Tab eventKey="reviews" title="Reviews">
+          <Card className="p-4 shadow-sm">
+            <h4>Review Management</h4>
+
+            <Form className="d-flex gap-2 mb-3">
+              <Form.Control
+                placeholder="Property name"
+                value={search.property}
+                onChange={e => setSearch({ ...search, property: e.target.value })}
+              />
+              <Form.Control
+                placeholder="Username"
+                value={search.username}
+                onChange={e => setSearch({ ...search, username: e.target.value })}
+              />
+            </Form>
+
+            <Table striped bordered hover>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Property</th>
+                  <th>User</th>
+                  <th>Comment</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReviews.map(r => (
+                  <tr key={r.id}>
+                    <td>{r.id}</td>
+                    <td>{r.property}</td>
+                    <td>{r.username}</td>
+                    <td>{r.comment}</td>
+                    <td>
+                      <Button size="sm" variant="danger"
+                        onClick={() => openModal('deleteReview', r)}>
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
+        </Tab>
+
+        {/* ================= REQUESTS ================= */}
+        <Tab eventKey="requests" title="Support Requests">
+          <Card className="p-4 shadow-sm">
+            <h4>Support Requests</h4>
+
+            <Table striped bordered hover>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>User</th>
+                  <th>Question</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map(r => (
+                  <tr key={r.id}>
+                    <td>{r.id}</td>
+                    <td>{r.user}</td>
+                    <td>{r.question}</td>
+                    <td>
+                      <Badge bg={r.answer ? 'success' : 'warning'}>
+                        {r.answer ? 'Answered' : 'Pending'}
+                      </Badge>
+                    </td>
+                    <td>
+                      <Button size="sm"
+                        onClick={() => openModal('answer', r)}>
+                        Answer
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
+        </Tab>
+      </Tabs>
+
+      {/* ================= MODALS ================= */}
+      <Modal show={modalType === 'editUser'} onHide={closeModal} centered>
+        <Modal.Header closeButton><Modal.Title>Edit User</Modal.Title></Modal.Header>
+        <Modal.Body>
+          {selected && (
+            <Form>
+              <Form.Control className="mb-2"
+                value={selected.firstName}
+                onChange={e => setSelected({ ...selected, firstName: e.target.value })} />
+              <Form.Control className="mb-2"
+                value={selected.lastName}
+                onChange={e => setSelected({ ...selected, lastName: e.target.value })} />
+              <Form.Select
+                value={selected.role}
+                onChange={e => setSelected({ ...selected, role: e.target.value })}>
+                <option>USER</option>
+                <option>SUPPORT</option>
+              </Form.Select>
+            </Form>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button onClick={saveUser}>Save</Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={modalType === 'deleteUser' || modalType === 'deleteReview'}
+        onHide={closeModal} centered>
+        <Modal.Header closeButton><Modal.Title>Confirm delete</Modal.Title></Modal.Header>
+        <Modal.Body>Are you sure?</Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={closeModal}>Cancel</Button>
+          <Button variant="danger"
+            onClick={modalType === 'deleteUser' ? deleteUser : deleteReview}>
+            Delete
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={modalType === 'answer'} onHide={closeModal} centered>
+        <Modal.Header closeButton><Modal.Title>Answer request</Modal.Title></Modal.Header>
+        <Modal.Body>
+          <p><strong>Question:</strong> {selected?.question}</p>
+          <Form.Control as="textarea" rows={4}
+            value={answerText}
+            onChange={e => setAnswerText(e.target.value)} />
+        </Modal.Body>
+        <Modal.Footer>
+          <Button onClick={sendAnswer}>Send</Button>
+        </Modal.Footer>
+      </Modal>
+    </DashboardLayout>
+  );
 };
 
 export default SupportDashboard;

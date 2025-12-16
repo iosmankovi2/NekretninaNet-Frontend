@@ -79,14 +79,20 @@ const SupportDashboard = () => {
   /* ================= USER ACTIONS ================= */
   const saveUser = async () => {
     try {
-      await api.patch(
-        `/support/regular-users-accounts/${selected.username}`,
-        selected
-      );
+     await api.patch(
+  `/support/regular-users-accounts/${selected.id}`,
+  {
+    firstName: selected.firstName,
+    lastName: selected.lastName,
+    email: selected.email
+  }
+);
 
-      setUsers(users.map(u =>
-        u.username === selected.username ? selected : u
-      ));
+
+     setUsers(users.map(u =>
+  u.id === selected.id ? { ...u, ...selected } : u
+));
+
       closeModal();
     } catch {
       alert('Failed to update user');
@@ -96,10 +102,11 @@ const SupportDashboard = () => {
   const deleteUser = async () => {
     try {
       await api.delete(
-        `/support/regular-users-accounts/${selected.username}`
-      );
+  `/support/regular-users-accounts/${selected.id}`
+);
 
-      setUsers(users.filter(u => u.username !== selected.username));
+setUsers(users.filter(u => u.id !== selected.id));
+
       closeModal();
     } catch {
       alert('Failed to delete user');
@@ -154,35 +161,37 @@ const SupportDashboard = () => {
             <h4>User Accounts</h4>
 
             <Table striped bordered hover className="mt-3">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Username</th>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map(u => (
-                  <tr key={u.id}>
-                    <td>{u.id}</td>
-                    <td>{u.username}</td>
-                    <td>{u.firstName} {u.lastName}</td>
-                    <td>{u.role}</td>
-                    <td>
-                      <Button size="sm" variant="warning" className="me-2"
-                        onClick={() => openModal('editUser', { ...u })}>
-                        Update
-                      </Button>
-                      <Button size="sm" variant="danger"
-                        onClick={() => openModal('deleteUser', u)}>
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+   <thead>
+  <tr>
+    <th>ID</th>
+    <th>Username</th>
+    <th>Name</th>
+    <th>Email</th>
+    <th>Actions</th>
+  </tr>
+</thead>
+
+<tbody>
+  {users.map(u => (
+    <tr key={u.id}>
+      <td>{u.id}</td>
+      <td>{u.username}</td>
+      <td>{u.firstName} {u.lastName}</td>
+      <td>{u.email}</td>
+      <td>
+        <Button size="sm" variant="warning"
+          onClick={() => openModal('editUser', { ...u })}>
+          Update
+        </Button>
+        <Button size="sm" variant="danger"
+          onClick={() => openModal('deleteUser', u)}>
+          Delete
+        </Button>
+      </td>
+    </tr>
+  ))}
+</tbody>
+
             </Table>
           </Card>
         </Tab>
@@ -281,12 +290,22 @@ const SupportDashboard = () => {
         <Modal.Body>
           {selected && (
             <Form>
+               <Form.Label>First name</Form.Label>
               <Form.Control className="mb-2"
                 value={selected.firstName}
                 onChange={e => setSelected({ ...selected, firstName: e.target.value })} />
+              <Form.Label>Last name</Form.Label>
               <Form.Control className="mb-2"
                 value={selected.lastName}
                 onChange={e => setSelected({ ...selected, lastName: e.target.value })} />
+                  <Form.Label>Email</Form.Label>
+                <Form.Control
+                type="email"
+                className="mb-2"
+                value={selected.email || ''}
+                onChange={e => setSelected({ ...selected, email: e.target.value })}
+              />
+
             </Form>
           )}
         </Modal.Body>
@@ -298,7 +317,10 @@ const SupportDashboard = () => {
       <Modal show={modalType === 'deleteUser' || modalType === 'deleteReview'}
         onHide={closeModal} centered>
         <Modal.Header closeButton><Modal.Title>Confirm delete</Modal.Title></Modal.Header>
-        <Modal.Body>Are you sure?</Modal.Body>
+        <Modal.Body>
+  Are you sure you want to delete user <strong>{selected?.username}</strong>?
+</Modal.Body>
+
         <Modal.Footer>
           <Button variant="secondary" onClick={closeModal}>Cancel</Button>
           <Button variant="danger"

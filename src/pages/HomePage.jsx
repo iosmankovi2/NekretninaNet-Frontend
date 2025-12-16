@@ -7,26 +7,13 @@ import api from '../api/api';
 function HomePage() {
   const navigate = useNavigate();
 
-  const [latestAds, setLatestAds] = useState([]);
   const [search, setSearch] = useState({
     location: '',
     type: '',
     maxPrice: '',
   });
 
-  /* ================= LOAD LATEST ADS ================= */
-  useEffect(() => {
-    loadLatestAds();
-  }, []);
-
-  const loadLatestAds = async () => {
-    try {
-      const res = await api.get('/real-estates/latest');
-      setLatestAds(res.data);
-    } catch (err) {
-      console.error('Failed to load latest real estates');
-    }
-  };
+ 
 
   /* ================= QUICK SEARCH ================= */
   const handleChange = (e) => {
@@ -126,75 +113,7 @@ function HomePage() {
         </Container>
       </div>
 
-      {/* ================= LATEST ADS ================= */}
-      <Container className="my-5 py-5">
-        <h2 className="text-center mb-5 display-6 text-primary fw-light">
-          Najnovije u ponudi
-        </h2>
-
-        <Row>
-          {latestAds.length > 0 ? (
-            latestAds.map((oglas) => (
-              <Col md={4} className="mb-4" key={oglas.id}>
-                <Card className="h-100 border-0 shadow rounded-4 overflow-hidden">
-                  <div
-                    style={{ 
-                    height: '500px', 
-                    backgroundImage: 'url(https://skynekretnine.ba/wp-content/uploads/2017/10/viber_slika_2024-01-17_15-22-32-770-1024x576.jpg)', 
-                    backgroundSize: 'cover', 
-                    backgroundPosition: 'center',
-                    backgroundColor: 'rgba(0, 0, 0, 0.4)', 
-                    backgroundBlendMode: 'overlay'
-                    }}
-                  />
-
-                  <Card.Body className="d-flex flex-column">
-                    <Card.Title className="fw-bold text-primary">
-                      {oglas.title}
-                    </Card.Title>
-
-                    <Card.Subtitle className="text-muted small mb-2">
-                      {oglas.location}
-                    </Card.Subtitle>
-
-                    <div className="text-success fw-bolder mb-2">
-                      {oglas.price.toLocaleString()} KM
-                    </div>
-
-                    <div className="text-muted small mb-3">
-                      Površina: {oglas.area} m²
-                    </div>
-
-                    <Button
-                      variant="outline-primary"
-                      className="mt-auto fw-bold"
-                      as={Link}
-                      to={`/real-estates/${oglas.id}`}
-                    >
-                      Detalji
-                    </Button>
-                  </Card.Body>
-                </Card>
-              </Col>
-            ))
-          ) : (
-            <p className="text-center text-muted">
-              Trenutno nema oglasa.
-            </p>
-          )}
-        </Row>
-
-        <div className="text-center mt-4">
-          <Button
-            variant="outline-secondary"
-            as={Link}
-            to="/oglasi"
-            className="btn-lg rounded-pill fw-bold"
-          >
-            Pogledaj sve oglase
-          </Button>
-        </div>
-      </Container>
+    
     </>
   );
 }

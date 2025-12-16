@@ -46,6 +46,7 @@ const UserDashboard = () => {
     fullName: '',
     email: '',
     phone: '',
+    password: ''
   });
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -67,9 +68,17 @@ const UserDashboard = () => {
       .catch(() => setSupportRequests([]));
 
     // === ACCOUNT DATA ===
-    api.get(`/users/${userId}`)
-      .then(res => setAccountData(res.data))
-      .catch(() => {});
+    api.get(`/user/account/${userId}`)
+  .then(res => {
+    setAccountData({
+     fullName: res.data.fullName || '',
+      email: res.data.email || '',
+      phone: res.data.phone || '',
+      password: '' // uvijek prazno
+    });
+  })
+  .catch(() => {});
+
   }, [userId]);
 
   /* ================= AD HANDLERS ================= */
@@ -126,20 +135,43 @@ const UserDashboard = () => {
     });
   };
 
-  const handleUpdateAccount = async () => {
-    try {
-      await api.put(`/users/${userId}`, accountData);
-      alert('Account updated successfully');
-    } catch {
-      alert('Failed to update account');
+ const handleUpdateAccount = async () => {
+  try {
+    const payload = {
+      fullName: accountData.fullName,
+      email: accountData.email,
+      phone: accountData.phone,
+    };
+
+    if (accountData.password.trim() !== '') {
+      payload.password = accountData.password;
     }
-  };
+
+   await api.patch(`/user/account/${userId}`, payload);
+
+// nakon update-a ponovo povuci podatke
+const res = await api.get(`/user/account/${userId}`);
+setAccountData({
+  fullName: res.data.fullName,
+  email: res.data.email,
+  phone: res.data.phone,
+  password: ''
+});
+
+
+    alert('Account updated successfully');
+    setAccountData(prev => ({ ...prev, password: '' }));
+  } catch {
+    alert('Failed to update account');
+  }
+};
+
 
   const handleDeleteAccount = async () => {
     try {
-      await api.delete(`/users/${userId}`);
+      await api.delete(`/users/account/${userId}`);
       localStorage.clear();
-      navigate('/login');
+      navigate('/');
     } catch {
       alert('Failed to delete account');
     }
@@ -256,6 +288,18 @@ const UserDashboard = () => {
                   onChange={handleAccountChange}
                 />
               </Form.Group>
+
+              <Form.Group className="mb-4">
+  <Form.Label>New Password</Form.Label>
+  <Form.Control
+    name="password"
+    type="password"
+    placeholder="Leave empty if you don't want to change it"
+    value={accountData.password}
+    onChange={handleAccountChange}
+  />
+</Form.Group>
+
 
               <div className="d-flex justify-content-between">
                 <Button onClick={handleUpdateAccount}>

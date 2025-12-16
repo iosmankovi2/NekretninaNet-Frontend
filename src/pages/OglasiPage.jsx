@@ -130,7 +130,7 @@ const OglasiPage = () => {
                       className="card-img-top"
                       style={{
                         height: '180px',
-                        backgroundImage: `url(${oglas.imageUrl || 'https://via.placeholder.com/400x250'})`,
+                        backgroundImage: `url(${oglas.imageUrl || '/no-image.jpg'})`,
                         backgroundSize: 'cover',
                         backgroundPosition: 'center',
                       }}

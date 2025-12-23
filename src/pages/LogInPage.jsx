@@ -1,24 +1,63 @@
 import React, { useState } from 'react';
-import { Container, Form, Button, Card, Alert } from 'react-bootstrap';
+import {
+  Container,
+  Form,
+  Button,
+  Card,
+  Alert,
+  InputGroup,
+  OverlayTrigger,
+  Tooltip
+} from 'react-bootstrap';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/api';
+
+const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 
 function LogInPage() {
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [formData, setFormData] = useState({
+    username: '',
+    password: ''
+  });
+
+  const [errors, setErrors] = useState({});
+  const [globalError, setGlobalError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const validate = () => {
+    const newErrors = {};
+
+    if (!usernameRegex.test(formData.username)) {
+      newErrors.username =
+        '4–15 characters, letters, numbers, dot and underscore only';
+    }
+
+    if (!formData.password.trim()) {
+      newErrors.password = 'Password is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    setErrors({});
+    setGlobalError('');
+
+    if (!validate()) return;
 
     try {
-      const response = await api.post('/auth/login', {
-        username,
-        password,
-      });
+      const response = await api.post('/auth/login', formData);
 
       const { token, userType, username } = response.data;
 
@@ -30,9 +69,8 @@ function LogInPage() {
       else if (userType === 'SUPPORT') navigate('/support/dashboard');
       else navigate('/user/dashboard');
 
-
-    } catch (err) {
-      setError('Invalid username or password');
+    } catch {
+      setGlobalError('Invalid username or password');
     }
   };
 
@@ -41,32 +79,55 @@ function LogInPage() {
       <Card style={{ width: '25rem' }} className="p-4 shadow-lg">
         <h3 className="text-center mb-4">Login</h3>
 
-        {error && <Alert variant="danger">{error}</Alert>}
+        {globalError && <Alert variant="danger">{globalError}</Alert>}
 
-        <Form onSubmit={handleSubmit}>
+        <Form onSubmit={handleSubmit} noValidate>
           <Form.Group className="mb-3">
             <Form.Label>Username</Form.Label>
             <Form.Control
-              type="text"
-              placeholder="Enter username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
+              name="username"
+              value={formData.username}
+              onChange={handleChange}
+              isInvalid={!!errors.username}
             />
+            <Form.Control.Feedback type="invalid">
+              {errors.username}
+            </Form.Control.Feedback>
           </Form.Group>
 
           <Form.Group className="mb-4">
             <Form.Label>Password</Form.Label>
-            <Form.Control
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <InputGroup>
+              <Form.Control
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                isInvalid={!!errors.password}
+              />
+              <OverlayTrigger
+                placement="top"
+                overlay={
+                  <Tooltip>
+                    {showPassword ? 'Hide password' : 'Show password'}
+                  </Tooltip>
+                }
+              >
+                <Button
+                  variant="outline-secondary"
+                  onClick={() => setShowPassword(!showPassword)}
+                  tabIndex={-1}
+                >
+                  <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                </Button>
+              </OverlayTrigger>
+              <Form.Control.Feedback type="invalid">
+                {errors.password}
+              </Form.Control.Feedback>
+            </InputGroup>
           </Form.Group>
 
-          <Button variant="primary" type="submit" className="w-100">
+          <Button type="submit" className="w-100">
             Log in
           </Button>
         </Form>
@@ -75,6 +136,7 @@ function LogInPage() {
           <p>
             Don’t have an account? <Link to="/registration">Register here</Link>
           </p>
+          <p>← <Link to="/">Back to Home</Link></p>
         </div>
       </Card>
     </Container>

@@ -63,6 +63,7 @@ const SupportDashboard = () => {
   const loadReviews = async (username) => {
     if (!username) {
       setReviews([]);
+      setError('');
       return;
     }
 
@@ -79,6 +80,7 @@ const SupportDashboard = () => {
   };
 
 
+
   const loadRequests = async () => {
     try {
       const res = await api.get('/support/requests');
@@ -91,25 +93,47 @@ const SupportDashboard = () => {
   /* ================= USER ACTIONS ================= */
   const saveUser = async () => {
     try {
+      const payload = {
+        firstName: selected.firstName,
+        lastName: selected.lastName,
+        username: selected.username,
+        email: selected.email,
+        phoneNumber: selected.phoneNumber,
+        address: selected.address,
+      };
+
+
+      if (selected.password && selected.password.trim() !== '') {
+        payload.password = selected.password;
+      }
+
       await api.patch(
         `/support/regular-users-accounts/${selected.id}`,
-        {
-          firstName: selected.firstName,
-          lastName: selected.lastName,
-          email: selected.email
-        }
+        payload
       );
 
-
       setUsers(users.map(u =>
-        u.id === selected.id ? { ...u, ...selected } : u
+        u.id === selected.id
+          ? {
+            ...u,
+            firstName: selected.firstName,
+            lastName: selected.lastName,
+            username: selected.username,
+            email: selected.email,
+            phoneNumber: selected.phoneNumber,
+            address: selected.address,
+          }
+          : u
       ));
+
 
       closeModal();
     } catch {
       alert('Failed to update user');
     }
   };
+
+
 
   const deleteUser = async () => {
     try {
@@ -144,18 +168,23 @@ const SupportDashboard = () => {
         { response: answerText }
       );
 
-      setRequests(
-        sortedRequests.map(r =>
-          r.id === selected.id ? res.data : r
+      setRequests(prev =>
+        prev.map(r =>
+          r.id === selected.id
+            ? {
+              ...r,
+              response: res.data.response,
+              status: res.data.status
+            }
+            : r
         )
       );
+
       closeModal();
     } catch {
       alert('Failed to send answer');
     }
   };
-
-
 
 
   const sortedRequests = [...requests].sort((a, b) => {
@@ -184,49 +213,67 @@ const SupportDashboard = () => {
               <thead>
                 <tr>
                   <th>ID</th>
-                  <th>Username</th>
                   <th>Name</th>
-                  <th>Email</th>
                   <th>Actions</th>
                 </tr>
               </thead>
 
               <tbody>
                 {users.map(u => (
-                  <tr key={u.id}>
-                    <td>{u.id}</td>
-                    <td>{u.username}</td>
-                    <td>{u.firstName} {u.lastName}</td>
-                    <td>{u.email}</td>
-                    <td>
-                      <Button size="sm" variant="warning"
-                        onClick={() => openModal('editUser', { ...u })}>
-                        Update
-                      </Button>
-                      <Button size="sm" variant="danger"
-                        onClick={() => openModal('deleteUser', u)}>
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
+                  <React.Fragment key={u.id}>
+                    <tr
+                      onClick={() => setOpenRow(openRow === u.id ? null : u.id)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <td>{u.id}</td>
+                      <td>{u.firstName} {u.lastName}</td>
+                      <td onClick={e => e.stopPropagation()}>
+                        <Button
+                          size="sm"
+                          variant="warning"
+                          onClick={() => openModal('editUser', { ...u })}
+                        >
+                          Update
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          className="ms-2"
+                          onClick={() => openModal('deleteUser', u)}
+                        >
+                          Delete
+                        </Button>
+                      </td>
+                    </tr>
+
+                    {/* DODATNE INFORMACIJE */}
+                    <tr>
+                      <td colSpan="3" className="p-0 border-0">
+                        <Collapse in={openRow === u.id}>
+                          <div className="p-3 bg-light">
+                            <p><strong>Username:</strong> {u.username}</p>
+                            <p><strong>Email:</strong> {u.email}</p>
+                            <p><strong>Phone:</strong> {u.phoneNumber}</p>
+                            <p><strong>Address:</strong> {u.address}</p>
+                          </div>
+                        </Collapse>
+                      </td>
+                    </tr>
+                  </React.Fragment>
                 ))}
               </tbody>
-
             </Table>
+
           </Card>
         </Tab>
 
         {/* ================= REVIEWS ================= */}
-        <Tab eventKey="recenzije" title="Reviews">
+        <Tab eventKey="reviews" title="Reviews">
           <Card className="p-4 shadow-sm">
             <h4>Review management</h4>
 
+            {/* SEARCH POLJE */}
             <Form className="d-flex gap-2 mb-3">
-              <Form.Control
-                placeholder="Property name"
-                value={search.property}
-                onChange={e => setSearch({ ...search, property: e.target.value })}
-              />
               <Form.Control
                 placeholder="Username"
                 value={search.username}
@@ -236,38 +283,57 @@ const SupportDashboard = () => {
                   loadReviews(value);
                 }}
               />
-
             </Form>
 
-            <Table striped bordered hover>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Property</th>
-                  <th>User</th>
-                  <th>Comment</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reviews.map(r => (
-                  <tr key={r.id}>
-                    <td>{r.id}</td>
-                    <td>{r.property}</td>
-                    <td>{r.username}</td>
-                    <td>{r.comment}</td>
-                    <td>
-                      <Button size="sm" variant="danger"
-                        onClick={() => openModal('deleteReview', r)}>
-                        Delete
-                      </Button>
-                    </td>
+            {/* PORUKE */}
+            {!search.username && (
+              <p className="text-muted">
+                Enter username to search for reviews.
+              </p>
+            )}
+
+            {search.username && reviews.length === 0 && (
+              <p className="text-muted">
+                No reviews found for this user.
+              </p>
+            )}
+
+            {/* TABELA */}
+            {reviews.length > 0 && (
+              <Table striped bordered hover>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Real estate</th>
+                    <th>User</th>
+                    <th>Comment</th>
+                    <th>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </Table>
+                </thead>
+                <tbody>
+                  {reviews.map(r => (
+                    <tr key={r.id}>
+                      <td>{r.id}</td>
+                      <td>{r.realEstate?.title || '-'}</td>
+                      <td>{r.user?.username}</td>
+                      <td>{r.comment}</td>
+                      <td>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => openModal('deleteReview', r)}
+                        >
+                          Delete
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
           </Card>
         </Tab>
+
 
         {/* ================= REQUESTS ================= */}
         <Tab eventKey="requests" title="Support & Requests">
@@ -297,9 +363,10 @@ const SupportDashboard = () => {
                       <td>{r.user?.username}</td>
                       <td>{r.question}</td>
                       <td>
-                        <Badge bg={r.response ? 'success' : 'warning'}>
-                          {r.response ? 'ANSWERED' : 'PENDING'}
+                        <Badge bg={r.status === 'ANSWERED' ? 'success' : 'warning'}>
+                          {r.status}
                         </Badge>
+
                       </td>
                       <td>
                         <Button
@@ -320,7 +387,19 @@ const SupportDashboard = () => {
                         <Collapse in={openRow === r.id}>
                           <div className="p-3 bg-light">
                             <p><strong>Created at:</strong> {new Date(r.queryDate).toLocaleDateString()}</p>
+                            <p><strong>Status:</strong> {r.status}</p>
 
+                            <hr />
+
+                            <p><strong>User:</strong> {r.user?.username}</p>
+
+                            {r.realEstate && (
+                              <>
+                                <p><strong>Property title:</strong> {r.realEstate.title}</p>
+                                <p><strong>Location:</strong> {r.realEstate.location}</p>
+                                <p><strong>Price:</strong> {r.realEstate.price}</p>
+                              </>
+                            )}
 
                             {r.response && (
                               <>
@@ -330,6 +409,7 @@ const SupportDashboard = () => {
                               </>
                             )}
                           </div>
+
                         </Collapse>
                       </td>
                     </tr>
@@ -349,22 +429,74 @@ const SupportDashboard = () => {
           {selected && (
             <Form>
               <Form.Label>First name</Form.Label>
-              <Form.Control className="mb-2"
-                value={selected.firstName}
-                onChange={e => setSelected({ ...selected, firstName: e.target.value })} />
+              <Form.Control
+                className="mb-2"
+                value={selected.firstName || ''}
+                onChange={e =>
+                  setSelected({ ...selected, firstName: e.target.value })
+                }
+              />
+
               <Form.Label>Last name</Form.Label>
-              <Form.Control className="mb-2"
-                value={selected.lastName}
-                onChange={e => setSelected({ ...selected, lastName: e.target.value })} />
+              <Form.Control
+                className="mb-2"
+                value={selected.lastName || ''}
+                onChange={e =>
+                  setSelected({ ...selected, lastName: e.target.value })
+                }
+              />
+
+              <Form.Label>Username</Form.Label>
+              <Form.Control
+                className="mb-2"
+                value={selected.username || ''}
+                onChange={e =>
+                  setSelected({ ...selected, username: e.target.value })
+                }
+              />
+
               <Form.Label>Email</Form.Label>
               <Form.Control
                 type="email"
                 className="mb-2"
                 value={selected.email || ''}
-                onChange={e => setSelected({ ...selected, email: e.target.value })}
+                onChange={e =>
+                  setSelected({ ...selected, email: e.target.value })
+                }
+              />
+
+              <Form.Label>Phone number</Form.Label>
+              <Form.Control
+                className="mb-2"
+                value={selected.phoneNumber || ''}
+                onChange={e =>
+                  setSelected({ ...selected, phoneNumber: e.target.value })
+                }
+              />
+
+              <Form.Label>Address</Form.Label>
+              <Form.Control
+                className="mb-2"
+                value={selected.address || ''}
+                onChange={e =>
+                  setSelected({ ...selected, address: e.target.value })
+                }
+              />
+
+              <Form.Label>New password</Form.Label>
+              <Form.Control
+                type="password"
+                className="mb-2"
+                value={selected.password || ''}
+                onChange={e =>
+                  setSelected({ ...selected, password: e.target.value })
+                }
               />
 
             </Form>
+
+
+
           )}
         </Modal.Body>
         <Modal.Footer>

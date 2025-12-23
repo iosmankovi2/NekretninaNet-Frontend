@@ -53,19 +53,26 @@ const RealEstateDetailsWithInteractionsPage = () => {
   };
 
   /* ================= SEND REQUEST ================= */
-  const handleSendRequest = async () => {
-    try {
-      await api.post(`/user/support-request/${userId}`, {
-        message: requestMessage,
-      });
+ const handleSendRequest = async () => {
+  try {
+    await api.post(
+      `/user/support-request/${userId}`,
+      requestMessage,
+      {
+        headers: {
+          'Content-Type': 'text/plain'
+        }
+      }
+    );
 
-      setRequestMessage('');
-      setShowRequestModal(false);
-      loadRequests();
-    } catch (err) {
-      console.error('Failed to send request');
-    }
-  };
+    setRequestMessage('');
+    setShowRequestModal(false);
+    loadRequests();
+  } catch (err) {
+    console.error('Failed to send request', err);
+  }
+};
+
 
   /* ================= ANSWER REQUEST (SUPPORT) ================= */
   const handleSendAnswer = async () => {

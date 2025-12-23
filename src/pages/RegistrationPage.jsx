@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { Container, Form, Button, Card } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../api/api'; // ✅ axios instance
+import api from '../api/api';
+
+/* ===== REGEX (ISTI KAO BACKEND) ===== */
+const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
+const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
 
 function RegistrationPage() {
   const navigate = useNavigate();
@@ -16,6 +22,58 @@ function RegistrationPage() {
     password: ''
   });
 
+  const [errors, setErrors] = useState({});
+
+  /* ===== VALIDACIJA ===== */
+  const validate = () => {
+    const newErrors = {};
+
+    // First name
+    if (!formData.ime.trim())
+      newErrors.ime = 'First name cannot be blank';
+    else if (!nameRegex.test(formData.ime))
+      newErrors.ime = 'Only letters, spaces and - allowed';
+    else if (formData.ime.length > 50)
+      newErrors.ime = 'Max 50 characters';
+
+    // Last name
+    if (!formData.prezime.trim())
+      newErrors.prezime = 'Last name cannot be blank';
+    else if (!nameRegex.test(formData.prezime))
+      newErrors.prezime = 'Only letters, spaces and - allowed';
+    else if (formData.prezime.length > 50)
+      newErrors.prezime = 'Max 50 characters';
+
+    // Username
+    if (!formData.username.trim())
+      newErrors.username = 'Username cannot be blank';
+    else if (!usernameRegex.test(formData.username))
+      newErrors.username = '4–15 chars, letters, numbers, . and _';
+
+    // Email
+    if (!formData.email.trim())
+      newErrors.email = 'Email cannot be blank';
+    else if (!emailRegex.test(formData.email))
+      newErrors.email = 'Email must be valid';
+    else if (formData.email.length > 50)
+      newErrors.email = 'Max 50 characters';
+
+    // Address
+    if (formData.adresa.length > 100)
+      newErrors.adresa = 'Max 100 characters';
+
+    // Phone number
+    if (formData.kontaktBroj && !phoneRegex.test(formData.kontaktBroj))
+      newErrors.kontaktBroj = 'Format: XXX-XXX-XXX';
+
+    // Password
+    if (!formData.password.trim())
+      newErrors.password = 'Password cannot be blank';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -25,8 +83,8 @@ function RegistrationPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validate()) return;
 
-    // 🔁 MAPIRANJE na backend DTO
     const registerDto = {
       firstName: formData.ime,
       lastName: formData.prezime,
@@ -39,16 +97,9 @@ function RegistrationPage() {
 
     try {
       await api.post('/auth/register', registerDto);
-
-      alert('Registration successful! You can now log in.');
       navigate('/login');
-
-    } catch (error) {
-      console.error('Registration error:', error);
-      alert(
-        error.response?.data?.message ||
-        'Registration failed. Please try again.'
-      );
+    } catch {
+      setErrors({ api: 'Registration failed. Please try again.' });
     }
   };
 
@@ -57,47 +108,106 @@ function RegistrationPage() {
       <Card style={{ maxWidth: '600px' }} className="p-4 shadow-lg w-100">
         <h3 className="text-center mb-4">Registration</h3>
 
-        <Form onSubmit={handleSubmit}>
+        <Form onSubmit={handleSubmit} noValidate>
 
+          {/* FIRST NAME */}
           <Form.Group className="mb-3" controlId="ime">
             <Form.Label>First Name</Form.Label>
-            <Form.Control value={formData.ime} onChange={handleChange} required />
+            <Form.Control
+              value={formData.ime}
+              onChange={handleChange}
+              isInvalid={!!errors.ime}
+            />
+            <Form.Control.Feedback type="invalid">
+              {errors.ime}
+            </Form.Control.Feedback>
           </Form.Group>
 
+          {/* LAST NAME */}
           <Form.Group className="mb-3" controlId="prezime">
             <Form.Label>Last Name</Form.Label>
-            <Form.Control value={formData.prezime} onChange={handleChange} required />
+            <Form.Control
+              value={formData.prezime}
+              onChange={handleChange}
+              isInvalid={!!errors.prezime}
+            />
+            <Form.Control.Feedback type="invalid">
+              {errors.prezime}
+            </Form.Control.Feedback>
           </Form.Group>
 
+          {/* USERNAME */}
           <Form.Group className="mb-3" controlId="username">
             <Form.Label>Username</Form.Label>
-            <Form.Control value={formData.username} onChange={handleChange} required />
+            <Form.Control
+              value={formData.username}
+              onChange={handleChange}
+              isInvalid={!!errors.username}
+            />
+            <Form.Control.Feedback type="invalid">
+              {errors.username}
+            </Form.Control.Feedback>
           </Form.Group>
 
+          {/* EMAIL */}
           <Form.Group className="mb-3" controlId="email">
             <Form.Label>Email</Form.Label>
-            <Form.Control type="email" value={formData.email} onChange={handleChange} required />
+            <Form.Control
+              type="email"
+              value={formData.email}
+              onChange={handleChange}
+              isInvalid={!!errors.email}
+            />
+            <Form.Control.Feedback type="invalid">
+              {errors.email}
+            </Form.Control.Feedback>
           </Form.Group>
 
+          {/* ADDRESS */}
           <Form.Group className="mb-3" controlId="adresa">
             <Form.Label>Address</Form.Label>
-            <Form.Control value={formData.adresa} onChange={handleChange} />
+            <Form.Control
+              value={formData.adresa}
+              onChange={handleChange}
+              isInvalid={!!errors.adresa}
+            />
+            <Form.Control.Feedback type="invalid">
+              {errors.adresa}
+            </Form.Control.Feedback>
           </Form.Group>
 
+          {/* PHONE */}
           <Form.Group className="mb-3" controlId="kontaktBroj">
             <Form.Label>Phone Number</Form.Label>
-            <Form.Control value={formData.kontaktBroj} onChange={handleChange} />
+            <Form.Control
+              value={formData.kontaktBroj}
+              onChange={handleChange}
+              isInvalid={!!errors.kontaktBroj}
+            />
+            <Form.Control.Feedback type="invalid">
+              {errors.kontaktBroj}
+            </Form.Control.Feedback>
           </Form.Group>
 
+          {/* PASSWORD */}
           <Form.Group className="mb-4" controlId="password">
             <Form.Label>Password</Form.Label>
             <Form.Control
               type="password"
               value={formData.password}
               onChange={handleChange}
-              required
+              isInvalid={!!errors.password}
             />
+            <Form.Control.Feedback type="invalid">
+              {errors.password}
+            </Form.Control.Feedback>
           </Form.Group>
+
+          {errors.api && (
+            <div className="text-danger text-center mb-3">
+              {errors.api}
+            </div>
+          )}
 
           <Button variant="success" type="submit" className="w-100">
             Register
@@ -106,6 +216,7 @@ function RegistrationPage() {
 
         <div className="text-center mt-3">
           <p>Already have an account? <Link to="/login">Log in</Link></p>
+          <p className="mt-2">← <Link to="/">Back to Home</Link></p>
         </div>
       </Card>
     </Container>

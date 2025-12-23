@@ -8,6 +8,10 @@ import {
 } from 'react-bootstrap';
 import DashboardLayout from '../components/DashboardLayout';
 import api from '../api/api';
+const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
+const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
 
 const AdminDashboard = () => {
   /* ================= STATE ================= */
@@ -42,11 +46,9 @@ const AdminDashboard = () => {
       setUsers(res.data);
     } catch (err) {
       if (err.response?.status === 404) {
-        // backend kaže: nema support accounta
         setUsers([]); // prazna tabela
       } else {
-        console.error(err);
-        alert('Failed to load support users');
+        console.warn('No support accounts found');
       }
     }
   };
@@ -59,23 +61,28 @@ const AdminDashboard = () => {
       [e.target.name]: e.target.value,
     });
   };
-  const validateCreateUser = () => {
-    if (!newUser.firstName.trim()) return 'First name is required';
-    if (!newUser.lastName.trim()) return 'Last name is required';
-    if (!newUser.username.trim()) return 'Username is required';
-    if (!newUser.password.trim()) return 'Password is required';
+const validateCreateUser = () => {
+  if (!nameRegex.test(newUser.firstName)) return 'Invalid first name';
+  if (!nameRegex.test(newUser.lastName)) return 'Invalid last name';
 
-    if (newUser.email) {
-      const emailRegex =
-        /^(?!.*\.\.)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+  if (!usernameRegex.test(newUser.username))
+    return 'Username must be 4–15 characters';
 
-      if (!emailRegex.test(newUser.email)) {
-        return 'Email address is not valid';
-      }
-    }
+  if (!emailRegex.test(newUser.email))
+    return 'Invalid email';
 
-    return null;
-  };
+  if (newUser.phoneNumber && !phoneRegex.test(newUser.phoneNumber))
+    return 'Phone format must be XXX-XXX-XXX';
+
+  if (newUser.address.length > 100)
+    return 'Address max 100 characters';
+
+  if (!newUser.password.trim())
+    return 'Password is required';
+
+  return null;
+};
+
 
 
   const handleCreateUser = async () => {
@@ -127,26 +134,28 @@ const AdminDashboard = () => {
     setEditData({
       firstName: user.firstName || '',
       lastName: user.lastName || '',
+      username: user.username || '',
       email: user.email || '',
       phoneNumber: user.phoneNumber || '',
       address: user.address || '',
+      password: ''
     });
     setShowEditModal(true);
   };
 
 
   const validateEditUser = () => {
-    if (!editData.firstName?.trim()) return 'First name is required';
-    if (!editData.lastName?.trim()) return 'Last name is required';
+   if (!nameRegex.test(editData.firstName)) return 'Invalid first name';
+if (!nameRegex.test(editData.lastName)) return 'Invalid last name';
 
-    if (editData.email) {
-      const emailRegex =
-        /^(?!.*\.\.)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+if (editData.email && !emailRegex.test(editData.email))
+  return 'Invalid email';
 
-      if (!emailRegex.test(editData.email)) {
-        return 'Email address is not valid';
-      }
-    }
+if (editData.phoneNumber && !phoneRegex.test(editData.phoneNumber))
+  return 'Phone format must be XXX-XXX-XXX';
+
+if (editData.address?.length > 100)
+  return 'Address max 100 characters';
 
     return null;
   };
@@ -167,21 +176,41 @@ const AdminDashboard = () => {
       return;
     }
 
+
+    const payload = {
+      firstName: editData.firstName,
+      lastName: editData.lastName,
+      username: editData.username,
+      email: editData.email,
+      phoneNumber: editData.phoneNumber,
+      address: editData.address,
+    };
+
+
+    if (editData.password && editData.password.trim() !== '') {
+      payload.password = editData.password;
+    }
+
     try {
       const res = await api.patch(
         `/admin/support-accounts/${selectedUser.id}`,
-        {
-          firstName: editData.firstName,
-          lastName: editData.lastName,
-          email: editData.email,
-          phoneNumber: editData.phoneNumber,
-          address: editData.address,
-        }
+        payload
       );
 
       setUsers(prev =>
         prev.map(u =>
-          u.id === selectedUser.id ? res.data : u
+        u.id === selectedUser.id
+  ? {
+      ...u,
+      firstName: editData.firstName,
+      lastName: editData.lastName,
+      username: editData.username,
+      email: editData.email,
+      phoneNumber: editData.phoneNumber,
+      address: editData.address,
+    }
+  : u
+
         )
       );
 
@@ -361,6 +390,26 @@ const AdminDashboard = () => {
               <Form.Label>Last Name</Form.Label>
               <Form.Control name="lastName" value={editData.lastName || ''} onChange={handleEditChange} />
             </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Username</Form.Label>
+              <Form.Control
+                name="username"
+                value={editData.username || ''}
+                onChange={handleEditChange}
+              />
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>New Password</Form.Label>
+              <Form.Control
+                type="password"
+                name="password"
+                value={editData.password || ''}
+                onChange={handleEditChange}
+              />
+            </Form.Group>
+
 
             <Form.Group className="mb-2">
               <Form.Label>Email</Form.Label>

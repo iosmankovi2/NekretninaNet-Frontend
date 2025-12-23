@@ -12,8 +12,18 @@ import {
 import DashboardLayout from '../components/DashboardLayout';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api/api';
+const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
+const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
+const titleRegex = /^[A-Za-z0-9 ]+$/;
+const locationRegex = /^[A-Za-z0-9. ]+$/;
+const descriptionRegex = /^[A-Za-z0-9 ._?-]*$/;
 
 const UserDashboard = () => {
+  const [errors, setErrors] = useState({});
+const [adErrors, setAdErrors] = useState({});
+
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -43,11 +53,22 @@ const UserDashboard = () => {
   });
 
   const [accountData, setAccountData] = useState({
-    fullName: '',
+    firstName: '',
+    lastName: '',
+    username: '',
     email: '',
-    phone: '',
+    phoneNumber: '',
+    address: '',
     password: ''
   });
+
+const adFields = [
+  { label: 'Title', name: 'title', type: 'text' },
+  { label: 'Location', name: 'location', type: 'text' },
+  { label: 'Price', name: 'price', type: 'number' },
+  { label: 'Area', name: 'area', type: 'number' },
+  { label: 'Year Built', name: 'yearBuilt', type: 'number' },
+];
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
@@ -69,15 +90,19 @@ const UserDashboard = () => {
 
     // === ACCOUNT DATA ===
     api.get(`/user/account/${userId}`)
-  .then(res => {
-    setAccountData({
-     fullName: res.data.fullName || '',
-      email: res.data.email || '',
-      phone: res.data.phone || '',
-      password: '' // uvijek prazno
-    });
-  })
-  .catch(() => {});
+      .then(res => {
+        setAccountData({
+          firstName: res.data.firstName || '',
+          lastName: res.data.lastName || '',
+          username: res.data.username || '',
+          email: res.data.email || '',
+          phoneNumber: res.data.phoneNumber || '',
+          address: res.data.address || '',
+          password: ''
+        });
+
+      })
+      .catch(() => { });
 
   }, [userId]);
 
@@ -89,23 +114,83 @@ const UserDashboard = () => {
     });
   };
 
+  const validateAd = () => {
+  const newErrors = {};
+
+  if (!adForm.title.trim()) {
+    newErrors.title = 'Title cannot be blank';
+  } else if (adForm.title.length > 100) {
+    newErrors.title = 'Max 100 characters';
+  } else if (!titleRegex.test(adForm.title)) {
+    newErrors.title = 'Only letters, numbers and spaces allowed';
+  }
+
+  if (!adForm.price) {
+    newErrors.price = 'Price is required';
+  } else if (adForm.price <= 0) {
+    newErrors.price = 'Price must be positive';
+  } else if (adForm.price > 1_000_000_000) {
+    newErrors.price = 'Price is too high';
+  }
+
+  if (!adForm.location.trim()) {
+    newErrors.location = 'Location cannot be blank';
+  } else if (adForm.location.length > 50) {
+    newErrors.location = 'Max 50 characters';
+  } else if (!locationRegex.test(adForm.location)) {
+    newErrors.location = 'Invalid location format';
+  }
+
+  if (adForm.area && adForm.area <= 0) {
+    newErrors.area = 'Area must be positive';
+  } else if (adForm.area > 10_000) {
+    newErrors.area = 'Area is too large';
+  }
+
+  if (adForm.yearBuilt && (adForm.yearBuilt < 0 || adForm.yearBuilt > 9999)) {
+    newErrors.yearBuilt = 'Year must be between 0 and 9999';
+  }
+
+  if (adForm.description && adForm.description.length > 550) {
+    newErrors.description = 'Max 550 characters';
+  } else if (
+    adForm.description &&
+    !descriptionRegex.test(adForm.description)
+  ) {
+    newErrors.description = 'Invalid characters in description';
+  }
+
+  setAdErrors(newErrors);
+  return Object.keys(newErrors).length === 0;
+};
+
   const handleCreateAd = async () => {
-    try {
-      const res = await api.post(`/user/ads/${userId}`, adForm);
-      setAds(prev => [res.data, ...prev]);
-      setShowAdModal(false);
-      setAdForm({
-        title: '',
-        price: '',
-        location: '',
-        area: '',
-        yearBuilt: '',
-        description: '',
-      });
-    } catch {
-      alert('Failed to create ad');
-    }
+  if (!validateAd()) return;
+
+  const payload = {
+    title: adForm.title.trim(),
+    location: adForm.location.trim(),
+    description: adForm.description?.trim() || null,
+    price: Number(adForm.price),
+    area: adForm.area ? Number(adForm.area) : null,
+    yearBuilt: adForm.yearBuilt ? Number(adForm.yearBuilt) : null,
   };
+
+  try {
+    const res = await api.post(`/user/ads/${userId}`, payload);
+
+    setAds(prev => [res.data, ...prev]);
+    resetAdForm();
+    setShowAdModal(false);
+
+  } catch (err) {
+    console.error(err.response?.data);
+    alert(
+      err.response?.data?.message || 'Failed to create ad'
+    );
+  }
+};
+
 
   /* ================= SUPPORT ================= */
   const handleCreateSupportRequest = async () => {
@@ -135,36 +220,85 @@ const UserDashboard = () => {
     });
   };
 
- const handleUpdateAccount = async () => {
-  try {
-    const payload = {
-      fullName: accountData.fullName,
-      email: accountData.email,
-      phone: accountData.phone,
-    };
+  const validateAccount = () => {
+    const newErrors = {};
 
-    if (accountData.password.trim() !== '') {
-      payload.password = accountData.password;
+    if (!accountData.firstName.trim() || !nameRegex.test(accountData.firstName)) {
+      newErrors.firstName = 'Only letters and spaces allowed';
     }
 
-   await api.patch(`/user/account/${userId}`, payload);
+    if (!accountData.lastName.trim() || !nameRegex.test(accountData.lastName)) {
+      newErrors.lastName = 'Only letters and spaces allowed';
+    }
 
-// nakon update-a ponovo povuci podatke
-const res = await api.get(`/user/account/${userId}`);
-setAccountData({
-  fullName: res.data.fullName,
-  email: res.data.email,
-  phone: res.data.phone,
-  password: ''
-});
+    if (!usernameRegex.test(accountData.username)) {
+      newErrors.username = '4–15 chars, letters, numbers, . and _';
+    }
+
+    if (!emailRegex.test(accountData.email)) {
+      newErrors.email = 'Invalid email format';
+    }
+
+    if (
+      accountData.phoneNumber &&
+      !phoneRegex.test(accountData.phoneNumber)
+    ) {
+      newErrors.phoneNumber = 'Format: XXX-XXX-XXX';
+    }
+
+    if (
+      accountData.password &&
+      accountData.password.length < 6
+    ) {
+      newErrors.password = 'Minimum 6 characters';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleUpdateAccount = async () => {
+    try {
+
+      if (!validateAccount()) return;
 
 
-    alert('Account updated successfully');
-    setAccountData(prev => ({ ...prev, password: '' }));
-  } catch {
-    alert('Failed to update account');
-  }
-};
+
+      const payload = {
+        firstName: accountData.firstName,
+        lastName: accountData.lastName,
+        username: accountData.username,
+        email: accountData.email,
+        phoneNumber: accountData.phoneNumber,
+        address: accountData.address
+      };
+
+      if (accountData.password.trim() !== '') {
+        payload.password = accountData.password;
+      }
+
+      await api.patch(`/user/account/${userId}`, payload);
+
+      // nakon update-a ponovo povuci podatke
+      const res = await api.get(`/user/account/${userId}`);
+      setAccountData({
+        firstName: res.data.firstName || '',
+        lastName: res.data.lastName || '',
+        username: res.data.username || '',
+        email: res.data.email || '',
+        phoneNumber: res.data.phoneNumber || '',
+        address: res.data.address || '',
+        password: ''
+      });
+
+
+
+      alert('Account updated successfully');
+      setAccountData(prev => ({ ...prev, password: '' }));
+    } catch {
+      alert('Failed to update account');
+    }
+  };
 
 
   const handleDeleteAccount = async () => {
@@ -176,6 +310,23 @@ setAccountData({
       alert('Failed to delete account');
     }
   };
+const isAdFormValid =
+  adForm.title.trim() &&
+  adForm.price &&
+  adForm.location.trim() &&
+  Object.keys(adErrors).length === 0;
+
+  const resetAdForm = () => {
+  setAdForm({
+    title: '',
+    price: '',
+    location: '',
+    area: '',
+    yearBuilt: '',
+    description: '',
+  });
+  setAdErrors({});
+};
 
   /* ================= UI ================= */
   return (
@@ -262,12 +413,44 @@ setAccountData({
 
             <Form>
               <Form.Group className="mb-3">
-                <Form.Label>Full Name</Form.Label>
+                <Form.Label>First name</Form.Label>
                 <Form.Control
-                  name="fullName"
-                  value={accountData.fullName}
+                  name="firstName"
+                  value={accountData.firstName}
                   onChange={handleAccountChange}
+                  isInvalid={!!errors.firstName}
                 />
+                <Form.Control.Feedback type="invalid">
+                  {errors.firstName}
+                </Form.Control.Feedback>
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Last name</Form.Label>
+                <Form.Control
+                  name="lastName"
+                  value={accountData.lastName}
+                  onChange={handleAccountChange}
+                  isInvalid={!!errors.lastName}
+                />
+                <Form.Control.Feedback type="invalid">
+                  {errors.lastName}
+                </Form.Control.Feedback>
+
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Username</Form.Label>
+                <Form.Control
+                  name="username"
+                  value={accountData.username}
+                  onChange={handleAccountChange}
+                  isInvalid={!!errors.username}
+                />
+                <Form.Control.Feedback type="invalid">
+                  {errors.username}
+                </Form.Control.Feedback>
+
               </Form.Group>
 
               <Form.Group className="mb-3">
@@ -277,34 +460,58 @@ setAccountData({
                   type="email"
                   value={accountData.email}
                   onChange={handleAccountChange}
+                  isInvalid={!!errors.email}
                 />
+                <Form.Control.Feedback type="invalid">
+                  {errors.email}
+                </Form.Control.Feedback>
               </Form.Group>
 
-              <Form.Group className="mb-4">
-                <Form.Label>Phone</Form.Label>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Phone number</Form.Label>
                 <Form.Control
-                  name="phone"
-                  value={accountData.phone}
+                  name="phoneNumber"
+                  value={accountData.phoneNumber}
+                  onChange={handleAccountChange}
+                  isInvalid={!!errors.phoneNumber}
+                />
+                <Form.Control.Feedback type="invalid">
+                  {errors.phoneNumber}
+                </Form.Control.Feedback>
+
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Address</Form.Label>
+                <Form.Control
+                  name="address"
+                  value={accountData.address}
                   onChange={handleAccountChange}
                 />
               </Form.Group>
 
+              {/* NOVA ŠIFRA – PRAZNO POLJE */}
               <Form.Group className="mb-4">
-  <Form.Label>New Password</Form.Label>
-  <Form.Control
-    name="password"
-    type="password"
-    placeholder="Leave empty if you don't want to change it"
-    value={accountData.password}
-    onChange={handleAccountChange}
-  />
-</Form.Group>
-
+                <Form.Label>New password</Form.Label>
+                <Form.Control
+                  name="password"
+                  type="password"
+                  placeholder="Leave empty if you don't want to change it"
+                  value={accountData.password}
+                  onChange={handleAccountChange}
+                  isInvalid={!!errors.password}
+                />
+                <Form.Control.Feedback type="invalid">
+                  {errors.password}
+                </Form.Control.Feedback>
+              </Form.Group>
 
               <div className="d-flex justify-content-between">
                 <Button onClick={handleUpdateAccount}>
                   Update Account
                 </Button>
+
                 <Button
                   variant="danger"
                   onClick={() => setShowDeleteModal(true)}
@@ -315,45 +522,69 @@ setAccountData({
             </Form>
           </Card>
         </Tab>
+
       </Tabs>
 
-      {/* ================= CREATE AD MODAL ================= */}
-      <Modal show={showAdModal} onHide={() => setShowAdModal(false)} centered>
+     {/* ================= CREATE AD MODAL ================= */}
+      <Modal show={showAdModal} onHide={() => { resetAdForm(); setShowAdModal(false)}} centered>
         <Modal.Header closeButton>
           <Modal.Title>Create Real Estate Ad</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form>
-            {['title','location','price','area','yearBuilt'].map(field => (
-              <Form.Group className="mb-3" key={field}>
-                <Form.Label>{field}</Form.Label>
-                <Form.Control
-                  name={field}
-                  type={field === 'price' || field === 'area' || field === 'yearBuilt' ? 'number' : 'text'}
-                  value={adForm[field]}
-                  onChange={handleAdChange}
-                />
-              </Form.Group>
-            ))}
-            <Form.Group>
-              <Form.Label>Description</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={3}
-                name="description"
-                value={adForm.description}
-                onChange={handleAdChange}
-              />
-            </Form.Group>
+           {adFields.map(({ label, name, type }) => (
+  <Form.Group className="mb-3" key={name}>
+    <Form.Label>{label}</Form.Label>
+    <Form.Control
+      name={name}
+      type={type}
+      value={adForm[name]}
+      onChange={handleAdChange}
+      isInvalid={!!adErrors[name]}
+    />
+    <Form.Control.Feedback type="invalid">
+      {adErrors[name]}
+    </Form.Control.Feedback>
+  </Form.Group>
+))}
+
+           <Form.Group className="mt-3">
+  <Form.Label>Description</Form.Label>
+  <Form.Control
+    as="textarea"
+    rows={3}
+    name="description"
+    value={adForm.description}
+    onChange={handleAdChange}
+    isInvalid={!!adErrors.description}
+  />
+  <Form.Control.Feedback type="invalid">
+    {adErrors.description}
+  </Form.Control.Feedback>
+</Form.Group>
+
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowAdModal(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleCreateAd}>
-            Create & Publish
-          </Button>
+          <Button
+  variant="secondary"
+  onClick={() => {
+    resetAdForm();
+    setShowAdModal(false);
+  }}
+>
+  Cancel
+</Button>
+
+         <Button
+  type="button"
+  onClick={handleCreateAd}
+  disabled={!isAdFormValid}
+>
+  Create & Publish
+</Button>
+
+
         </Modal.Footer>
       </Modal>
 

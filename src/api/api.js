@@ -1,30 +1,35 @@
 import axios from 'axios';
+import Cookies from 'js-cookie';
 
 const api = axios.create({
   baseURL: 'http://localhost:8085',
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  withCredentials: true, // OBAVEZNO: Omogućava slanje kolačića
 });
 
-
-// REQUEST: dodavanje JWT-a
+// Automatsko dodavanje CSRF tokena u svaki zahtjev
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const csrfToken = Cookies.get('XSRF-TOKEN');
+  if (csrfToken) {
+    config.headers['X-XSRF-TOKEN'] = csrfToken;
   }
   return config;
+}, (error) => {
+  return Promise.reject(error);
 });
 
-// RESPONSE: auto logout na 401
+
 api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
+  (response) => {
+    
+    if (response.config.url.endsWith('/auth/logout')) {
+      
+      Cookies.remove('XSRF-TOKEN', { path: '/' });
+   
       localStorage.clear();
-      window.location.href = '/login';
     }
+    return response;
+  },
+  (error) => {
     return Promise.reject(error);
   }
 );

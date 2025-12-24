@@ -1,6 +1,7 @@
 import React from 'react';
 import { Container, Row, Col, Button, Nav } from 'react-bootstrap';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
+import api from '../api/api';
 
 function DashboardLayout({ role, children }) {
   const navigate = useNavigate();
@@ -19,13 +20,16 @@ function DashboardLayout({ role, children }) {
     }
   };
 
-  // ✅ ISPRAVAN LOGOUT (bez fake endpointa)
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('userType');
-    localStorage.removeItem('username');
-
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+    
+      await api.post('/auth/logout');
+    } catch (error) {
+      console.error("Server logout error:", error);
+    } finally {
+        
+      navigate('/login');
+    }
   };
 
   const getNavItems = (role) => {

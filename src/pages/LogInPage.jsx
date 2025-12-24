@@ -49,30 +49,30 @@ function LogInPage() {
     });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrors({});
-    setGlobalError('');
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    if (!validate()) return;
 
-    try {
-      const response = await api.post('/auth/login', formData);
+  try {
+    await api.post('/auth/login', formData);
+    
+    const meRes = await api.get('/auth/me');
 
-      const { token, userType, username } = response.data;
+    const { role, username } = meRes.data; 
 
-      localStorage.setItem('token', token);
-      localStorage.setItem('userType', userType);
+    if (role) {
+      localStorage.setItem('userType', role);
       localStorage.setItem('username', username);
 
-      if (userType === 'ADMIN') navigate('/admin/dashboard');
-      else if (userType === 'SUPPORT') navigate('/support/dashboard');
+      if (role === 'ADMIN') navigate('/admin/dashboard');
+      else if (role === 'SUPPORT') navigate('/support/dashboard');
       else navigate('/user/dashboard');
-
-    } catch {
-      setGlobalError('Invalid username or password');
     }
-  };
+
+  } catch (err) {
+    setGlobalError('Invalid username or password.');
+  }
+};
 
   return (
     <Container className="d-flex justify-content-center align-items-center" style={{ minHeight: '80vh' }}>

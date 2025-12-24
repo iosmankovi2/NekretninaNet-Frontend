@@ -67,8 +67,9 @@ function RegistrationPage() {
       newErrors.kontaktBroj = 'Format: XXX-XXX-XXX';
 
     // Password
-    if (!formData.password.trim())
-      newErrors.password = 'Password cannot be blank';
+    if (formData.password.length < 12) {
+    newErrors.password = 'Password must be at least 12 characters long';
+  }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -96,6 +97,7 @@ function RegistrationPage() {
     };
 
     try {
+  
       await api.post('/auth/register', registerDto);
       navigate('/login');
     } catch {

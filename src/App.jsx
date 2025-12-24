@@ -1,7 +1,8 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-
+import { useEffect, useState } from 'react';
+import ProtectedRoute from './routes/ProtectedRoute';
 
 import HomePage from './pages/HomePage';
 import LogInPage from './pages/LogInPage';
@@ -15,21 +16,73 @@ import UserDashboard from './pages/UserDashboard';
 import CreateRealEstatePage from './pages/CreateRealEstatePage';
 import RealEstateDetailsPage from './pages/RealEstateDetailsPage';
 import RealEstateDetailsWithInteractionsPage from './pages/RealEstateDetailsWithInteractionsPage';
+import api from './api/api';
 
 function App() {
+
+   const [loading, setLoading] = useState(true);
+
+useEffect(() => {
+  const checkSession = async () => {
+    try {
+      const res = await api.get('/auth/me');
+      const userRole = res.data.role; 
+      const username = res.data.username;
+
+      localStorage.setItem('userType', userRole); 
+      localStorage.setItem('username', username);
+    } catch {
+      localStorage.clear();
+    } finally {
+      setLoading(false);
+    }
+  };
+  checkSession();
+}, []);
+
+if (loading) {
+  return <div className="text-center mt-5">Loading...</div>;
+}
+
   return (
     <Router>
       <Routes>
+          {/* PUBLIC */}
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LogInPage />} />
         <Route path="/registration" element={<RegistrationPage />} /> 
         <Route path="/oglasi" element={<OglasiPage />} />
 
 
-        <Route path="/admin/dashboard" element={<AdminDashboard />} />
-        <Route path="/support/dashboard" element={<SupportDashboard />} />
-        <Route path="/user/dashboard" element={<UserDashboard />} />
+         {/* ADMIN */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
 
+        {/* SUPPORT */}
+        <Route
+          path="/support/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['SUPPORT']}>
+              <SupportDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* USER */}
+        <Route
+          path="/user/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['USER']}>
+              <UserDashboard />
+            </ProtectedRoute>
+          }
+        />
 
         {/* ===== REAL ESTATE (USER ADS) ===== */}
         <Route path="/real-estate/:id" element={<RealEstateDetailsPage />} />

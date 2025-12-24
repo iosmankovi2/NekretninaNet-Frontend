@@ -18,4 +18,20 @@ api.interceptors.request.use((config) => {
 });
 
 
+api.interceptors.response.use(
+  (response) => {
+    
+    if (response.config.url.endsWith('/auth/logout')) {
+      
+      Cookies.remove('XSRF-TOKEN', { path: '/' });
+   
+      localStorage.clear();
+    }
+    return response;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 export default api;

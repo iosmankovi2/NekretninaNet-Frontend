@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import { useEffect, useState } from 'react';
-import { fetchCurrentUser } from './services/authService';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 import HomePage from './pages/HomePage';
@@ -22,16 +21,15 @@ import api from './api/api';
 function App() {
 
    const [loading, setLoading] = useState(true);
-// App.js - u useEffect-u
+
 useEffect(() => {
   const checkSession = async () => {
     try {
       const res = await api.get('/auth/me');
-      // PROMJENA: backend šalje 'role', a ne 'userType'
       const userRole = res.data.role; 
       const username = res.data.username;
 
-      localStorage.setItem('userType', userRole); // Čuvamo pod ključem 'userType' jer ga ProtectedRoute tu traži
+      localStorage.setItem('userType', userRole); 
       localStorage.setItem('username', username);
     } catch {
       localStorage.clear();

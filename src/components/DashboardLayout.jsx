@@ -1,7 +1,7 @@
 import React from 'react';
 import { Container, Row, Col, Button, Nav } from 'react-bootstrap';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { logout } from '../services/authService';
+import api from '../api/api';
 
 function DashboardLayout({ role, children }) {
   const navigate = useNavigate();
@@ -19,23 +19,18 @@ function DashboardLayout({ role, children }) {
         return 'Dashboard';
     }
   };
-const handleLogout = async () => {
-  try {
-    // 1. Pozivamo backend da poništi sesiju i obriše kolačiće
-    await api.post('/auth/logout');
-  } catch (error) {
-    console.error("Greška pri logoutu na serveru:", error);
-  } finally {
-    // 2. Čistimo frontend podatke bez obzira na to da li je server odgovorio
-    localStorage.removeItem('userType');
-    localStorage.removeItem('username');
-    
-    // Opcionalno: localStorage.clear(); ako želiš obrisati baš sve
 
-    // 3. Vraćamo korisnika na login
-    navigate('/login');
-  }
-};
+  const handleLogout = async () => {
+    try {
+    
+      await api.post('/auth/logout');
+    } catch (error) {
+      console.error("Server logout error:", error);
+    } finally {
+        
+      navigate('/login');
+    }
+  };
 
   const getNavItems = (role) => {
     if (role === 'ADMIN') {

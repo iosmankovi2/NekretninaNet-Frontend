@@ -12,8 +12,6 @@ import {
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/api';
 
-
-
 const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 
 function LogInPage() {
@@ -50,24 +48,22 @@ function LogInPage() {
       [e.target.name]: e.target.value
     });
   };
-// LogInPage.jsx - u handleSubmit funkciji
+
 const handleSubmit = async (e) => {
   e.preventDefault();
-  // ... validacija ...
+
 
   try {
     await api.post('/auth/login', formData);
     
     const meRes = await api.get('/auth/me');
-    
-    // PROMJENA: Destruktuiraj 'role' umjesto 'userType'
+
     const { role, username } = meRes.data; 
 
     if (role) {
       localStorage.setItem('userType', role);
       localStorage.setItem('username', username);
 
-      // Navigacija koristeći 'role'
       if (role === 'ADMIN') navigate('/admin/dashboard');
       else if (role === 'SUPPORT') navigate('/support/dashboard');
       else navigate('/user/dashboard');

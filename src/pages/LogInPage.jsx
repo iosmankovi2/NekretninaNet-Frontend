@@ -55,12 +55,13 @@ const handleSubmit = async (e) => {
 
   try {
     await api.post('/auth/login', formData);
-    
+   
     const meRes = await api.get('/auth/me');
 
-    const { role, username } = meRes.data; 
+    const { id, role, username } = meRes.data; 
 
     if (role) {
+      localStorage.setItem('userId', id);
       localStorage.setItem('userType', role);
       localStorage.setItem('username', username);
 

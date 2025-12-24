@@ -28,6 +28,8 @@ useEffect(() => {
       const res = await api.get('/auth/me');
       const userRole = res.data.role; 
       const username = res.data.username;
+      const userId = res.data.id;
+      localStorage.setItem('userId', userId);
 
       localStorage.setItem('userType', userRole); 
       localStorage.setItem('username', username);

@@ -78,10 +78,10 @@ const adFields = [
   useEffect(() => {
     if (!userId) return;
 
-    // === MY ADS ===
-    api.get(`/user/ads/${userId}`)
-      .then(res => setAds(res.data))
-      .catch(() => setAds([]));
+
+api.get(`/user/real-estates/${userId}`)
+  .then(res => setAds(res.data))
+  .catch(() => setAds([]));
 
     // === SUPPORT REQUESTS ===
     api.get(`/user/support-request/${userId}`)
@@ -163,11 +163,12 @@ const adFields = [
   setAdErrors(newErrors);
   return Object.keys(newErrors).length === 0;
 };
-
+/*
   const handleCreateAd = async () => {
   if (!validateAd()) return;
 
   const payload = {
+    userId: Number(userId),
     title: adForm.title.trim(),
     location: adForm.location.trim(),
     description: adForm.description?.trim() || null,
@@ -177,7 +178,7 @@ const adFields = [
   };
 
   try {
-    const res = await api.post(`/user/ads/${userId}`, payload);
+    const res = await api.post(`/real-estates`, payload);
 
     setAds(prev => [res.data, ...prev]);
     resetAdForm();
@@ -190,7 +191,49 @@ const adFields = [
     );
   }
 };
+*/
 
+const handleCreateAd = async () => {
+  if (!validateAd()) return;
+
+  // Obavezno provjeri imamo li userId u localStorage
+  if (!userId) {
+    alert("Greška: Korisnik nije prijavljen (nema User ID-a).");
+    return;
+  }
+
+  const payload = {
+    userId: Number(userId), // <--- OVO JE KLJUČNO: Dodajemo ID korisnika
+    title: adForm.title.trim(),
+    location: adForm.location.trim(),
+    description: adForm.description?.trim() || null,
+    price: Number(adForm.price),
+    area: adForm.area ? Number(adForm.area) : null,
+    yearBuilt: adForm.yearBuilt ? Number(adForm.yearBuilt) : null,
+  };
+
+  try {
+    const res = await api.post(`/real-estates`, payload);
+
+    setAds(prev => [res.data, ...prev]);
+    resetAdForm();
+    setShowAdModal(false);
+    alert("Oglas uspješno kreiran!");
+
+  } catch (err) {
+    console.error("Greška sa servera:", err.response?.data);
+    
+    // Ako backend vrati specifične greške po poljima, prikaži ih
+    if (err.response?.data?.errors) {
+      const msg = Object.entries(err.response.data.errors)
+        .map(([field, error]) => `${field}: ${error}`)
+        .join("\n");
+      alert("Validacija nije prošla:\n" + msg);
+    } else {
+      alert(err.response?.data?.message || 'Neuspješno kreiranje oglasa');
+    }
+  }
+};
 
   /* ================= SUPPORT ================= */
   const handleCreateSupportRequest = async () => {
@@ -579,7 +622,7 @@ const isAdFormValid =
          <Button
   type="button"
   onClick={handleCreateAd}
-  disabled={!isAdFormValid}
+  //disabled={!isAdFormValid}
 >
   Create & Publish
 </Button>

@@ -10,3 +10,9 @@ export const logout = async () => {
     window.location.href = '/login';
   }
 };
+
+export const fetchCurrentUser = async () => {
+  const res = await api.get('/auth/me');
+  return res.data; // { username, userType }
+};
+

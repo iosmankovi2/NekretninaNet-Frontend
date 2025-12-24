@@ -12,6 +12,8 @@ import {
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/api';
 
+
+
 const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 
 function LogInPage() {
@@ -48,31 +50,33 @@ function LogInPage() {
       [e.target.name]: e.target.value
     });
   };
+// LogInPage.jsx - u handleSubmit funkciji
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  // ... validacija ...
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrors({});
-    setGlobalError('');
+  try {
+    await api.post('/auth/login', formData);
+    
+    const meRes = await api.get('/auth/me');
+    
+    // PROMJENA: Destruktuiraj 'role' umjesto 'userType'
+    const { role, username } = meRes.data; 
 
-    if (!validate()) return;
-
-    try {
-      const response = await api.post('/auth/login', formData);
-
-      const { token, userType, username } = response.data;
-
-      localStorage.setItem('token', token);
-      localStorage.setItem('userType', userType);
+    if (role) {
+      localStorage.setItem('userType', role);
       localStorage.setItem('username', username);
 
-      if (userType === 'ADMIN') navigate('/admin/dashboard');
-      else if (userType === 'SUPPORT') navigate('/support/dashboard');
+      // Navigacija koristeći 'role'
+      if (role === 'ADMIN') navigate('/admin/dashboard');
+      else if (role === 'SUPPORT') navigate('/support/dashboard');
       else navigate('/user/dashboard');
-
-    } catch {
-      setGlobalError('Invalid username or password');
     }
-  };
+
+  } catch (err) {
+    setGlobalError('Invalid username or password.');
+  }
+};
 
   return (
     <Container className="d-flex justify-content-center align-items-center" style={{ minHeight: '80vh' }}>

@@ -96,6 +96,7 @@ function RegistrationPage() {
     };
 
     try {
+  
       await api.post('/auth/register', registerDto);
       navigate('/login');
     } catch {

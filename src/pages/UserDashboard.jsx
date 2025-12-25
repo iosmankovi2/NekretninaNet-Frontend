@@ -11,7 +11,9 @@ import {
 } from 'react-bootstrap';
 import DashboardLayout from '../components/DashboardLayout';
 import { useLocation, useNavigate } from 'react-router-dom';
-import api from '../api/api';
+import api, { getUserIdFromToken, getUsernameFromToken } from '../api/api'
+
+
 const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
 const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,7 +28,6 @@ const [adErrors, setAdErrors] = useState({});
 
   const location = useLocation();
   const navigate = useNavigate();
-
   const activeTab =
     new URLSearchParams(location.search).get('tab') || 'ads';
 
@@ -72,23 +73,14 @@ const adFields = [
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  const userId = localStorage.getItem('userId'); // backend ga vraća nakon login-a
 
   /* ================= LOAD DATA ================= */
   useEffect(() => {
-    if (!userId) return;
+ 
+const userId = getUserIdFromToken();
+const username = getUsernameFromToken();
 
-
-api.get(`/user/real-estates/${userId}`)
-  .then(res => setAds(res.data))
-  .catch(() => setAds([]));
-
-    // === SUPPORT REQUESTS ===
-    api.get(`/user/support-request/${userId}`)
-      .then(res => setSupportRequests(res.data))
-      .catch(() => setSupportRequests([]));
-
-    // === ACCOUNT DATA ===
+  // === ACCOUNT DATA ===
     api.get(`/user/account/${userId}`)
       .then(res => {
         setAccountData({
@@ -99,12 +91,29 @@ api.get(`/user/real-estates/${userId}`)
           phoneNumber: res.data.phoneNumber || '',
           address: res.data.address || '',
           password: ''
-        });
+        }) 
+
+api.get(`/real-estates/user`)
+  .then(res => setAds(res.data))
+  .catch(() => setAds([]));
+  // 1. Dohvatanje oglasa specifično za tog usera
+    if (username) {
+      api.get(`/real-estates/user/username/${username}`)
+        .then(res => setAds(res.data))
+        .catch(() => setAds([]));
+    }
+
+    // === SUPPORT REQUESTS ===
+    api.get(`/support/requests`)
+      .then(res => setSupportRequests(res.data))
+      .catch(() => setSupportRequests([]));
+
+  
 
       })
       .catch(() => { });
 
-  }, [userId]);
+  }, []);
 
   /* ================= AD HANDLERS ================= */
   const handleAdChange = (e) => {
@@ -163,47 +172,12 @@ api.get(`/user/real-estates/${userId}`)
   setAdErrors(newErrors);
   return Object.keys(newErrors).length === 0;
 };
-/*
-  const handleCreateAd = async () => {
-  if (!validateAd()) return;
 
-  const payload = {
-    userId: Number(userId),
-    title: adForm.title.trim(),
-    location: adForm.location.trim(),
-    description: adForm.description?.trim() || null,
-    price: Number(adForm.price),
-    area: adForm.area ? Number(adForm.area) : null,
-    yearBuilt: adForm.yearBuilt ? Number(adForm.yearBuilt) : null,
-  };
-
-  try {
-    const res = await api.post(`/real-estates`, payload);
-
-    setAds(prev => [res.data, ...prev]);
-    resetAdForm();
-    setShowAdModal(false);
-
-  } catch (err) {
-    console.error(err.response?.data);
-    alert(
-      err.response?.data?.message || 'Failed to create ad'
-    );
-  }
-};
-*/
 
 const handleCreateAd = async () => {
   if (!validateAd()) return;
 
-  // Obavezno provjeri imamo li userId u localStorage
-  if (!userId) {
-    alert("Greška: Korisnik nije prijavljen (nema User ID-a).");
-    return;
-  }
-
   const payload = {
-    userId: Number(userId), // <--- OVO JE KLJUČNO: Dodajemo ID korisnika
     title: adForm.title.trim(),
     location: adForm.location.trim(),
     description: adForm.description?.trim() || null,
@@ -239,7 +213,7 @@ const handleCreateAd = async () => {
   const handleCreateSupportRequest = async () => {
     try {
       const res = await api.post(
-        `/user/support-request/${userId}`,
+        `/user/support-request`,
         supportForm
       );
 
@@ -345,14 +319,16 @@ const handleCreateAd = async () => {
 
 
   const handleDeleteAccount = async () => {
+    const userId = getUserIdFromToken();
     try {
-      await api.delete(`/users/account/${userId}`);
+      await api.delete(`/user/account/${userId}`);
       localStorage.clear();
       navigate('/');
     } catch {
       alert('Failed to delete account');
     }
   };
+
 const isAdFormValid =
   adForm.title.trim() &&
   adForm.price &&

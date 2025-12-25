@@ -81,15 +81,24 @@ const SupportDashboard = () => {
 
 
 
-  const loadRequests = async () => {
-    try {
-      const res = await api.get('/support/requests');
-      setRequests(res.data);
-    } catch {
-      setError('Failed to load requests');
+const loadRequests = async () => {
+  try {
+    const res = await api.get('/support/requests');
+  
+    const data = Array.isArray(res.data) ? res.data : (res.data.content || []);
+    setRequests(data);
+    setError(''); // Clear any previous errors
+  } catch (err) {
+  
+    if (err.response && err.response.status === 404) {
+      console.warn("Endpoint /support/requests not found. Is the URL correct?");
+      setRequests([]); // Just set to empty list
+    } else {
+      console.error("Requests Load Error:", err);
+      setError('Technical issue loading requests.');
     }
-  };
-
+  }
+};
   /* ================= USER ACTIONS ================= */
   const saveUser = async () => {
     try {

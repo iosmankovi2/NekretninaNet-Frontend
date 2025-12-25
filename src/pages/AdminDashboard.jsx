@@ -397,6 +397,8 @@ if (editData.address?.length > 100)
                 name="username"
                 value={editData.username || ''}
                 onChange={handleEditChange}
+                disabled
+                className="bg-light"
               />
             </Form.Group>
 

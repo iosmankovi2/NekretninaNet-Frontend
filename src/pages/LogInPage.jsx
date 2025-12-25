@@ -51,17 +51,16 @@ function LogInPage() {
 
 const handleSubmit = async (e) => {
   e.preventDefault();
-
+if (!validate()) return;
 
   try {
     await api.post('/auth/login', formData);
    
     const meRes = await api.get('/auth/me');
 
-    const { id, role, username } = meRes.data; 
+    const { role, username } = meRes.data; 
 
     if (role) {
-      localStorage.setItem('userId', id);
       localStorage.setItem('userType', role);
       localStorage.setItem('username', username);
 

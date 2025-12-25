@@ -96,6 +96,11 @@ function DashboardLayout({ role, children }) {
             ))}
           </Nav>
 
+          <hr /> 
+<Nav.Link as={Link} to="/" className="text-muted small px-3 py-2">
+    ← Back to Home Page
+</Nav.Link>
+
           <div style={{ position: 'absolute', bottom: '20px', width: '240px' }}>
             <Button
               variant="primary"

@@ -28,7 +28,7 @@ const CreateRealEstatePage = ({ show, onClose, onCreated, userId }) => {
         area: Number(form.area),
         yearBuilt: Number(form.yearBuilt),
         description: form.description,
-        userId // ⬅️ samo ako backend NE uzima iz tokena
+        
       };
 
       await api.post('/real-estates', payload);

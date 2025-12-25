@@ -57,6 +57,10 @@ function Header() {
                 <Navbar.Toggle aria-controls="basic-navbar-nav" />
                 <Navbar.Collapse id="basic-navbar-nav">
                     <Nav className="ms-auto align-items-center">
+
+                        <Nav.Link as={Link} to="/" className="text-dark fw-medium me-3">
+    Home
+</Nav.Link>
                         
                         <Nav.Link as={Link} to="/oglasi" className="text-dark fw-medium me-3">
                             Oglasi

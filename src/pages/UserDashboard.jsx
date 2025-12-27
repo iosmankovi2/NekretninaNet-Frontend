@@ -77,12 +77,12 @@ const adFields = [
   /* ================= LOAD DATA ================= */
   useEffect(() => {
  
-const userId = getUserIdFromToken();
-const username = getUsernameFromToken();
+  const userId = getUserIdFromToken();
+  const username = getUsernameFromToken();
 
   // === ACCOUNT DATA ===
-    api.get(`/user/account/${userId}`)
-      .then(res => {
+  api.get(`/user/account`)
+    .then(res => {
         setAccountData({
           firstName: res.data.firstName || '',
           lastName: res.data.lastName || '',
@@ -91,7 +91,9 @@ const username = getUsernameFromToken();
           phoneNumber: res.data.phoneNumber || '',
           address: res.data.address || '',
           password: ''
-        }) 
+        })
+        
+        
 
 api.get(`/real-estates/user`)
   .then(res => setAds(res.data))
@@ -274,11 +276,27 @@ const handleCreateAd = async () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  const handleLogout = async () => {
+      try {
+        await api.post('/auth/logout');
+      } 
+      catch (error) {
+        console.error("Logout error:", error);
+      }
+       finally {
+        localStorage.clear();
+        sessionStorage.clear();
+        navigate('/login');
+      }
+  };
+
   const handleUpdateAccount = async () => {
     try {
 
       if (!validateAccount()) return;
 
+      // Uzimamo trenutni username iz tokena pre nego što ga promenimo
+      const currentUsername = getUsernameFromToken();
 
 
       const payload = {
@@ -290,14 +308,22 @@ const handleCreateAd = async () => {
         address: accountData.address
       };
 
-      if (accountData.password.trim() !== '') {
+      if (accountData.password && accountData.password.trim() !== '') {
         payload.password = accountData.password;
       }
 
-      await api.patch(`/user/account/${userId}`, payload);
+      await api.patch(`/user/account`, payload);
+
+      // --- DODATNA LOGIKA ZA USERNAME ---
+      if (payload.username !== currentUsername) {
+        alert('Account updated successfully. Please log in again.');
+
+        await handleLogout();
+        return;               
+      }
 
       // nakon update-a ponovo povuci podatke
-      const res = await api.get(`/user/account/${userId}`);
+      const res = await api.get(`/user/account`);
       setAccountData({
         firstName: res.data.firstName || '',
         lastName: res.data.lastName || '',
@@ -319,12 +345,14 @@ const handleCreateAd = async () => {
 
 
   const handleDeleteAccount = async () => {
-    const userId = getUserIdFromToken();
     try {
-      await api.delete(`/user/account/${userId}`);
-      localStorage.clear();
-      navigate('/');
-    } catch {
+      await api.delete(`/user/account`);
+      await handleLogout();
+
+      alert('Your account has been deleted.');
+      navigate('/login');
+    } 
+    catch {
       alert('Failed to delete account');
     }
   };

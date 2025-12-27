@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Container,
   Form,
@@ -17,6 +17,18 @@ const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 function LogInPage() {
   const navigate = useNavigate();
 
+  useEffect(() => {
+    const role = localStorage.getItem('role');
+    const isAuthenticated = localStorage.getItem('isAuthenticated');
+
+    if (isAuthenticated === 'true' && role) {
+      // Preusmeri korisnika tamo gde pripada
+      if (role === 'ADMIN') navigate('/admin/dashboard');
+      else if (role === 'SUPPORT') navigate('/support/dashboard');
+      else navigate('/user/dashboard');
+    }
+  }, [navigate]);
+
   const [formData, setFormData] = useState({
     username: '',
     password: ''
@@ -31,7 +43,7 @@ function LogInPage() {
 
     if (!usernameRegex.test(formData.username)) {
       newErrors.username =
-        '4–15 characters, letters, numbers, dot and underscore only';
+        '4-15 characters, letters, numbers, dot and underscore only';
     }
 
     if (!formData.password.trim()) {
@@ -51,17 +63,20 @@ function LogInPage() {
 
 const handleSubmit = async (e) => {
   e.preventDefault();
-if (!validate()) return;
+  if (!validate()) return;
+
 
   try {
     await api.post('/auth/login', formData);
+
+    localStorage.setItem('isAuthenticated', 'true');
    
     const meRes = await api.get('/auth/me');
 
     const { role, username } = meRes.data; 
 
     if (role) {
-      localStorage.setItem('userType', role);
+      localStorage.setItem('role', role);
       localStorage.setItem('username', username);
 
       if (role === 'ADMIN') navigate('/admin/dashboard');

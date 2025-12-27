@@ -23,6 +23,12 @@ function App() {
 
 useEffect(() => {
   const checkSession = async () => {
+    // Ako nema ovog markera, znači da korisnik nije ulogovan (ili se izlogovao)
+    if (localStorage.getItem('isAuthenticated') !== 'true') {
+      setLoading(false);
+      return;
+    }
+    
     try {
       const res = await api.get('/auth/me');
       const role = res.data.role; 

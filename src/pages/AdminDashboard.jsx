@@ -12,6 +12,7 @@ const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
 const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/;
 
 const AdminDashboard = () => {
   /* ================= STATE ================= */
@@ -66,7 +67,7 @@ const validateCreateUser = () => {
   if (!nameRegex.test(newUser.lastName)) return 'Invalid last name';
 
   if (!usernameRegex.test(newUser.username))
-    return 'Username must be 4–15 characters';
+    return 'Username must be 4-15 characters';
 
   if (!emailRegex.test(newUser.email))
     return 'Invalid email';
@@ -77,8 +78,11 @@ const validateCreateUser = () => {
   if (newUser.address.length > 100)
     return 'Address max 100 characters';
 
-  if (!newUser.password.trim())
+  if (!newUser.password) 
     return 'Password is required';
+  
+  if (!passwordRegex.test(newUser.password)) 
+    return 'Password must be at least 12 characters with uppercase, lowercase and a number';
 
   return null;
 };
@@ -101,8 +105,10 @@ const validateCreateUser = () => {
         username: newUser.username,
         password: newUser.password,
         email: newUser.email,
-        phoneNumber: newUser.phoneNumber,
-        address: newUser.address,
+        //phoneNumber: newUser.phoneNumber,
+        //address: newUser.address,
+        phoneNumber: newUser.phoneNumber?.trim() === "" ? null : newUser.phoneNumber,
+        address: newUser.address?.trim() === "" ? null : newUser.address,
       });
       setUsers(prev => [...prev, res.data]);
       setShowCreateModal(false);
@@ -145,17 +151,16 @@ const validateCreateUser = () => {
 
 
   const validateEditUser = () => {
-   if (!nameRegex.test(editData.firstName)) return 'Invalid first name';
-if (!nameRegex.test(editData.lastName)) return 'Invalid last name';
+    if (!nameRegex.test(editData.firstName)) return 'Invalid first name';
+    if (!nameRegex.test(editData.lastName)) return 'Invalid last name';
+    if (!usernameRegex.test(editData.username)) return 'Username must be 4-15 characters';
+    if (editData.email && !emailRegex.test(editData.email)) return 'Invalid email';
+    if (editData.phoneNumber && !phoneRegex.test(editData.phoneNumber)) return 'Phone format must be XXX-XXX-XXX';
+    if (editData.address?.length > 100) return 'Address max 100 characters';
 
-if (editData.email && !emailRegex.test(editData.email))
-  return 'Invalid email';
-
-if (editData.phoneNumber && !phoneRegex.test(editData.phoneNumber))
-  return 'Phone format must be XXX-XXX-XXX';
-
-if (editData.address?.length > 100)
-  return 'Address max 100 characters';
+    if (editData.password && editData.password.trim() !== '') {
+      if (!passwordRegex.test(editData.password)) return 'Password must be at least 12 characters with uppercase, lowercase and a number';
+    }
 
     return null;
   };
@@ -182,8 +187,10 @@ if (editData.address?.length > 100)
       lastName: editData.lastName,
       username: editData.username,
       email: editData.email,
-      phoneNumber: editData.phoneNumber,
-      address: editData.address,
+      //phoneNumber: editData.phoneNumber,
+      //address: editData.address,
+      phoneNumber: editData.phoneNumber?.trim() === "" ? null : editData.phoneNumber,
+      address: editData.address?.trim() === "" ? null : editData.address,
     };
 
 
@@ -255,9 +262,10 @@ if (editData.address?.length > 100)
         <Table striped bordered hover responsive className="mt-3">
           <thead>
             <tr>
-              <th>ID</th>
+              {/*<th>ID</th>*/}
               <th>First Name</th>
               <th>Last Name</th>
+              <th>Username</th>
               <th>Email</th>
               <th>Actions</th>
             </tr>
@@ -273,9 +281,10 @@ if (editData.address?.length > 100)
             ) : (
               users.map(user => (
                 <tr key={user.id}>
-                  <td>{user.id}</td>
+                  {/*<td>{user.id}</td>*/}
                   <td>{user.firstName}</td>
                   <td>{user.lastName}</td>
+                  <td>{user.username}</td>
                   <td>{user.email}</td>
                   <td>
                     <Button size="sm" variant="warning" onClick={() => openEditModal(user)}>
@@ -397,7 +406,7 @@ if (editData.address?.length > 100)
                 name="username"
                 value={editData.username || ''}
                 onChange={handleEditChange}
-                disabled
+                /*disabled*/
                 className="bg-light"
               />
             </Form.Group>

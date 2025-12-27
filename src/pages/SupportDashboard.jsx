@@ -14,6 +14,12 @@ import { useLocation } from 'react-router-dom';
 import api from '../api/api';
 import { Accordion, Collapse } from 'react-bootstrap';
 
+/* ===== REGEX (Isti kao u registraciji) ===== */
+const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
+const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
+
 const SupportDashboard = () => {
   const location = useLocation();
   const activeTab =
@@ -32,11 +38,15 @@ const SupportDashboard = () => {
 
   const [search, setSearch] = useState({ property: '', username: '' });
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState({});
+
+  const [searchUsername, setSearchUsername] = useState(''); // Lokalni unos
 
   /* ================= HELPERS ================= */
   const openModal = (type, data = null) => {
     setSelected(data);
     setModalType(type);
+    setErrors({});
   };
 
   const closeModal = () => {
@@ -99,16 +109,53 @@ const loadRequests = async () => {
     }
   }
 };
+
+const validateUser = () => {
+  const newErrors = {};
+
+  if (!selected.firstName?.trim()) return 'First name cannot be blank';
+  else if (!nameRegex.test(selected.firstName)) return 'Only letters allowed';
+
+  if (!selected.lastName?.trim()) return 'Last name cannot be blank';
+  else if (!nameRegex.test(selected.lastName)) return 'Only letters allowed';
+
+  if (!selected.username?.trim()) return 'Username cannot be blank';
+  else if (!usernameRegex.test(selected.username)) return '4-15 chars (letters, numbers, ., _)';
+
+  if (!selected.email?.trim()) return 'Email cannot be blank';
+  else if (!emailRegex.test(selected.email)) return 'Email must be valid';
+
+  if (selected.phoneNumber && !phoneRegex.test(selected.phoneNumber)) 
+    return 'Format: XXX-XXX-XXX';
+
+  // Lozinka se provjerava samo ako je unesena (jer je opciona pri ažuriranju)
+  if (selected.password && selected.password.trim() !== '') {
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/;
+    if (!passwordRegex.test(selected.password)) {
+      return 'Min 12 chars, uppercase, lowercase and number.';
+    }
+  }
+
+  return null;
+};
   /* ================= USER ACTIONS ================= */
   const saveUser = async () => {
+    const errorMsg = validateUser();
+    if (errorMsg) {
+      setErrors({ api: errorMsg });
+      return;
+    }
+
     try {
       const payload = {
         firstName: selected.firstName,
         lastName: selected.lastName,
         username: selected.username,
         email: selected.email,
-        phoneNumber: selected.phoneNumber,
-        address: selected.address,
+        //phoneNumber: selected.phoneNumber,
+        //address: selected.address,
+        phoneNumber: selected.phoneNumber?.trim() === "" ? null : selected.phoneNumber,
+        address: selected.address?.trim() === "" ? null : selected.address,
       };
 
 
@@ -137,8 +184,11 @@ const loadRequests = async () => {
 
 
       closeModal();
-    } catch {
-      alert('Failed to update user');
+      setErrors({});
+    } 
+    catch (err) {
+      const msg = err.response?.data?.message || 'Failed to update user';
+      setErrors({ api: msg });
     }
   };
 
@@ -282,7 +332,7 @@ const loadRequests = async () => {
             <h4>Review management</h4>
 
             {/* SEARCH POLJE */}
-            <Form className="d-flex gap-2 mb-3">
+            {/*<Form className="d-flex gap-2 mb-3">
               <Form.Control
                 placeholder="Username"
                 value={search.username}
@@ -293,6 +343,24 @@ const loadRequests = async () => {
                 }}
               />
             </Form>
+            */}
+            {/* SEARCH POLJE U REVIEWS TABU */}
+            <Form className="d-flex gap-2 mb-3" onSubmit={(e) => {
+              e.preventDefault(); // Sprečava refresh stranice
+              loadReviews(searchUsername); // Poziva rutu na Enter
+              }}
+            >
+              <Form.Control
+              placeholder="Enter username and press Enter or Search..."
+              value={searchUsername}
+              onChange={e => setSearchUsername(e.target.value)} // Samo ažurira tekst, ne šalje API poziv
+              />
+            
+            <Button variant="primary" onClick={() => loadReviews(searchUsername)} // Poziva rutu na klik
+            >
+              Search
+            </Button>
+          </Form>
 
             {/* PORUKE */}
             {!search.username && (
@@ -435,6 +503,13 @@ const loadRequests = async () => {
       <Modal show={modalType === 'editUser'} onHide={closeModal} centered>
         <Modal.Header closeButton><Modal.Title>Edit User</Modal.Title></Modal.Header>
         <Modal.Body>
+          {/* JEDNO MJESTO ZA SVE GREŠKE (Validacija + API) */}
+    {errors.api && (
+      <div className="alert alert-danger py-2">
+        {errors.api}
+      </div>
+    )}
+
           {selected && (
             <Form>
               <Form.Label>First name</Form.Label>

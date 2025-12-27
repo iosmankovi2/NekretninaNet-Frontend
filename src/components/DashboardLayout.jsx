@@ -24,10 +24,15 @@ function DashboardLayout({ role, children }) {
     try {
     
       await api.post('/auth/logout');
-    } catch (error) {
+    } 
+    catch (error) {
       console.error("Server logout error:", error);
-    } finally {
-        
+    } 
+    finally {
+      localStorage.removeItem('isAuthenticated');
+      localStorage.removeItem('role');
+      localStorage.removeItem('username');
+      localStorage.clear();
       navigate('/login');
     }
   };

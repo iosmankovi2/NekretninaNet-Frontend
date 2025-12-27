@@ -66,7 +66,7 @@ const validateCreateUser = () => {
   if (!nameRegex.test(newUser.lastName)) return 'Invalid last name';
 
   if (!usernameRegex.test(newUser.username))
-    return 'Username must be 4–15 characters';
+    return 'Username must be 4-15 characters';
 
   if (!emailRegex.test(newUser.email))
     return 'Invalid email';

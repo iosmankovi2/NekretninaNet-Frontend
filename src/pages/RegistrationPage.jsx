@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Container, Form, Button, Card } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/api';
@@ -11,6 +11,17 @@ const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
 
 function RegistrationPage() {
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const role = localStorage.getItem('role');
+    const isAuthenticated = localStorage.getItem('isAuthenticated');
+
+    if (isAuthenticated === 'true' && role) {
+      if (role === 'ADMIN') navigate('/admin/dashboard');
+      else if (role === 'SUPPORT') navigate('/support/dashboard');
+      else navigate('/user/dashboard');
+    }
+  }, [navigate]);
 
   const [formData, setFormData] = useState({
     ime: '',
@@ -67,9 +78,10 @@ function RegistrationPage() {
       newErrors.kontaktBroj = 'Format: XXX-XXX-XXX';
 
     // Password
-    if (formData.password.length < 12) {
-    newErrors.password = 'Password must be at least 12 characters long';
-  }
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/;
+    if (!passwordRegex.test(formData.password)) {
+      newErrors.password = 'Password must be at least 12 characters long and contain uppercase, lowercase letters and a number.';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -91,8 +103,10 @@ function RegistrationPage() {
       lastName: formData.prezime,
       username: formData.username,
       email: formData.email,
-      address: formData.adresa,
-      phoneNumber: formData.kontaktBroj,
+      //address: formData.adresa,
+      //phoneNumber: formData.kontaktBroj,
+      address: formData.adresa.trim() === "" ? null : formData.adresa, // Šalje null ako je prazno
+      phoneNumber: formData.kontaktBroj.trim() === "" ? null : formData.kontaktBroj, // Šalje null ako je prazno
       password: formData.password
     };
 
@@ -100,8 +114,10 @@ function RegistrationPage() {
   
       await api.post('/auth/register', registerDto);
       navigate('/login');
-    } catch {
-      setErrors({ api: 'Registration failed. Please try again.' });
+    } catch (error) {
+      const serverMessage = error.response?.data?.message || 'Registration failed. Please try again.';
+      setErrors({ api: serverMessage });
+      //setErrors({ api: 'Registration failed. Please try again.' });
     }
   };
 

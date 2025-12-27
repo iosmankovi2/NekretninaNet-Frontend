@@ -11,6 +11,7 @@ const RealEstateDetailsPage = () => {
   const role = localStorage.getItem('role'); 
   const [isOwner, setIsOwner] = useState(false);
   const [ad, setAd] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [inquiries, setInquiries] = useState([]);
   const [reviews, setReviews] = useState([]);
 
@@ -20,31 +21,84 @@ const RealEstateDetailsPage = () => {
   const [selectedInquiry, setSelectedInquiry] = useState(null);
   const [answer, setAnswer] = useState('');
   const [userQuestion, setUserQuestion] = useState('');
+  const [reviewData, setReviewData] = useState({ rating: 5, comment: '' });
+  const [userReview, setUserReview] = useState(null);
+
+  useEffect(() => {
+    const currentUsername = localStorage.getItem('username');
+    const existingReview = reviews.find(r => r.username === currentUsername);
+    if (existingReview) {
+        setUserReview(existingReview);
+        setReviewData({ rating: existingReview.rating, comment: existingReview.comment });
+    }
+}, [reviews]);
+
+/* ================= REVIEWS HANDLING ================= */
+  const handleReviewSubmit = async () => {
+    const generalRegex = /^[A-Za-z0-9 .,!?\-()čćžšđČĆŽŠĐ\n\r]*$/;
+    
+    if (reviewData.comment.length > 100) {
+        alert("Comment is too long!");
+        return;
+    }
+
+    try {
+        if (userReview) {
+            await api.patch(`/user/review/${userReview.id}`, reviewData);
+            alert("Review updated!");
+        } else {
+            await api.post(`/user/review/${id}`, reviewData);
+            alert("Review posted!");
+        }
+
+        await loadReviews(); 
+        
+        if (!userReview) {
+            setReviewData({ rating: 5, comment: '' });
+        }
+        
+    } catch (err) {
+        alert(err.response?.data || "Error saving review");
+    }
+};
+
+const handleDeleteReviewBySupport = async (reviewId) => {
+  if (window.confirm('Are you sure you want to delete this review?')) {
+    try {
+      await api.delete(`/support/review/${reviewId}`);
+      alert("Review deleted successfully.");
+      loadReviews();
+    } catch (err) {
+      alert("Error deleting review: " + (err.response?.data || err.message));
+    }
+  }
+};
 
   /* ================= DATA LOADING ================= */
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const adRes = await api.get(`/real-estates/${id}`);
-        setAd(adRes.data);
-        setEditData(adRes.data);
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      const adRes = await api.get(`/real-estates/${id}`);
+      setAd(adRes.data);
+      setEditData(adRes.data);
 
-        if (role === 'USER') {
-          const myAdsRes = await api.get('/real-estates/user');
-          const ownership = myAdsRes.data.some(myAd => myAd.id === parseInt(id));
-          setIsOwner(ownership);
-
-          // Pozovi loadInquiries UVIJEK ako je ulogovan USER
-          // Backend će se pobrinuti da mu vrati ili SVE (ako je vlasnik) ili SAMO NJEGOVE (ako nije)
-          loadInquiries(); 
-        }
-        loadReviews();
-      } catch (err) {
-        console.error("Error loading data", err);
+      if (role === 'USER') {
+        const myAdsRes = await api.get('/real-estates/user');
+        const ownership = myAdsRes.data.some(myAd => myAd.id === parseInt(id));
+        setIsOwner(ownership);
+        await loadInquiries(); 
       }
-    };
-    fetchData();
-  }, [id, role]);
+      await loadReviews();
+
+    } catch (err) {
+      console.error("Error loading data", err);
+    } finally {
+      setIsLoading(false); 
+    }
+  };
+  fetchData();
+}, [id, role]);
 
   const loadReviews = async () => {
     try {
@@ -74,6 +128,17 @@ const RealEstateDetailsPage = () => {
   };
 
   const handleSaveEdit = async () => {
+    const titleRegex = /^[A-Za-z0-9 čćžšđČĆŽŠĐ]+$/;
+    const generalRegex = /^[A-Za-z0-9 .,!?\-()čćžšđČĆŽŠĐ\n\r]*$/;
+    if (!titleRegex.test(editData.title)) {
+      alert("Title can only contain letters, numbers and spaces.");
+      return;
+    }
+
+    if (editData.description && !generalRegex.test(editData.description)) {
+        alert("Description contains invalid characters.");
+        return;
+    }
     try {
       await api.patch(`/real-estates/${id}`, editData);
       setShowEditModal(false);
@@ -128,7 +193,16 @@ const RealEstateDetailsPage = () => {
     }
   };
 
-  if (!ad) return <Container className="mt-5 text-center">Loading...</Container>;
+  if (isLoading || !ad) {
+    return (
+      <Container className="mt-5 text-center">
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+        <p className="mt-2 text-muted">Loading property details...</p>
+      </Container>
+    );
+  }
 
   return (
     <Container className="my-5">
@@ -155,8 +229,7 @@ const RealEstateDetailsPage = () => {
                   </span>
                   <span className="text-dark small">
                     <i className="bi bi-person-circle me-1"></i> 
-                    Owner: <strong>{ad.ownerUsername || 'Unknown User'}</strong> 
-                    {ad.user?.firstName && ` (${ad.user.firstName} ${ad.user.lastName})`}
+                    Owner: <strong>{ad.ownerUsername || 'Unknown User'}</strong>
                   </span>
               </div>
               </div>
@@ -184,15 +257,31 @@ const RealEstateDetailsPage = () => {
           {/* --- REVIEWS --- */}
           <Card className="p-4 shadow-sm mb-4 border-0">
             <h5 className="fw-bold mb-3">User Reviews</h5>
-            {reviews.length === 0 ? <p className="text-muted small">No reviews yet.</p> : (
+            {reviews.length === 0 ? (
+              <p className="text-muted small">No reviews yet.</p>
+            ) : (
               <ListGroup variant="flush">
-                {reviews.map(r => (
+                {reviews.map((r) => (
                   <ListGroup.Item key={r.id} className="px-0">
-                    <div className="d-flex justify-content-between">
-                      <strong>{r.username || 'User'}</strong>
-                      <span className="text-warning">{"★".repeat(r.rating)}</span>
+                    <div className="d-flex justify-content-between align-items-center">
+                      <div>
+                        <strong>{r.username || 'User'}</strong>
+                        <span className="text-warning ms-2">{"★".repeat(r.rating)}</span>
+                      </div>
+                      
+                      {role === 'SUPPORT' && (
+                        <Button 
+                          variant="outline-danger" 
+                          size="sm" 
+                          className="py-0 px-2"
+                          style={{ fontSize: '0.75rem' }}
+                          onClick={() => handleDeleteReviewBySupport(r.id)}
+                        >
+                          Delete
+                        </Button>
+                      )}
                     </div>
-                    <p className="small text-muted mb-0">{r.comment}</p>
+                    <p className="small text-muted mb-0 mt-1">{r.comment}</p>
                   </ListGroup.Item>
                 ))}
               </ListGroup>
@@ -230,6 +319,36 @@ const RealEstateDetailsPage = () => {
           {/* --- CONTACT FORM & FEEDBACK (VISITOR VIEW) --- */}
           {role === 'USER' && !isOwner && (
           <>
+            {/* ADD/EDIT REVIEW CARD */}
+            <Card className="p-3 shadow-sm mb-4 border-0 bg-light">
+              <h6 className="fw-bold border-bottom pb-2">
+                {userReview ? "Edit Your Review" : "Leave a Review"}
+              </h6>
+              <Form.Group className="mb-2">
+                <Form.Label className="small fw-bold">Rating (1-5):</Form.Label>
+                <Form.Select 
+                  size="sm"
+                  value={reviewData.rating}
+                  onChange={(e) => setReviewData({...reviewData, rating: parseInt(e.target.value)})}
+                >
+                  {[5, 4, 3, 2, 1].map(num => <option key={num} value={num}>{num} ★</option>)}
+                </Form.Select>
+              </Form.Group>
+              <Form.Group className="mb-2">
+                <Form.Label className="small fw-bold">Comment ({reviewData.comment.length}/100):</Form.Label>
+                <Form.Control 
+                  as="textarea" 
+                  rows={2} 
+                  maxLength={100}
+                  value={reviewData.comment}
+                  onChange={(e) => setReviewData({...reviewData, comment: e.target.value})}
+                  placeholder="Share your experience..."
+                />
+              </Form.Group>
+              <Button variant="warning" size="sm" className="w-100 fw-bold" onClick={handleReviewSubmit}>
+                {userReview ? "Update Review" : "Post Review"}
+              </Button>
+            </Card>
             {/* Prikaz korisnikovih prethodnih upita i odgovora */}
             {inquiries.length > 0 && (
               <Card className="p-3 shadow-sm mb-4 border-0 bg-light">
@@ -264,6 +383,7 @@ const RealEstateDetailsPage = () => {
                 placeholder="Ask about price, availability, or location..." 
                 value={userQuestion}
                 onChange={(e) => setUserQuestion(e.target.value)}
+                maxLength={500}
               />
               <Button variant="primary" className="w-100" onClick={handleSendQuestion}>
                 Send Inquiry
@@ -271,45 +391,118 @@ const RealEstateDetailsPage = () => {
             </Card>
           </>
         )}
-
-          {/* --- TECHNICAL SUPPORT --- */}
-          {(role === 'USER' || role === 'SUPPORT') && (
-            <Card className="p-3 shadow-sm border-0 bg-dark text-white">
-              <h6>Technical Support</h6>
-              <Button 
-                variant="outline-light" 
-                size="sm" 
-                onClick={() => navigate(role === 'USER' ? '/support-tickets' : '/support-panel')}
-              >
-                {role === 'USER' ? 'My Requests' : 'Support Panel'}
-              </Button>
-            </Card>
-          )}
         </Col>
       </Row>
 
       {/* --- EDIT MODAL --- */}
-      <Modal show={showEditModal} onHide={() => setShowEditModal(false)} centered>
-        <Modal.Header closeButton><Modal.Title>Edit Real Estate</Modal.Title></Modal.Header>
+      <Modal show={showEditModal} onHide={() => setShowEditModal(false)} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Edit Real Estate Details</Modal.Title>
+        </Modal.Header>
         <Modal.Body>
           <Form>
+            <Row>
+              <Col md={8}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="fw-bold">Title</Form.Label>
+                  <Form.Control 
+                    name="title" 
+                    value={editData.title || ''} 
+                    onChange={handleEditChange}
+                    maxLength={100} 
+                    placeholder="Enter title..."
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="fw-bold">Status</Form.Label>
+                  <Form.Select 
+                    name="status" 
+                    value={editData.status || 'ACTIVE'} 
+                    onChange={handleEditChange}
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+
             <Form.Group className="mb-3">
-              <Form.Label>Title</Form.Label>
-              <Form.Control name="title" value={editData.title || ''} onChange={handleEditChange} />
+              <Form.Label className="fw-bold">Location</Form.Label>
+              <Form.Control 
+                name="location" 
+                value={editData.location || ''} 
+                onChange={handleEditChange}
+                maxLength={50} 
+                placeholder="City, neighborhood..."
+              />
             </Form.Group>
+
+            <Row>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="fw-bold">Price (KM)</Form.Label>
+                  <Form.Control 
+                    type="number" 
+                    name="price" 
+                    value={editData.price || ''} 
+                    onChange={handleEditChange}
+                    min="0.01" // Backend @Positive
+                    max="1000000000"
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="fw-bold">Area (m²)</Form.Label>
+                  <Form.Control 
+                    type="number" 
+                    name="area" 
+                    value={editData.area || ''} 
+                    onChange={handleEditChange}
+                    min="0.01" // Backend @Positive
+                    max="10000"
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="fw-bold">Year Built</Form.Label>
+                  <Form.Control 
+                    type="number" 
+                    name="yearBuilt" 
+                    value={editData.yearBuilt || ''} 
+                    onChange={handleEditChange}
+                    min="0" // Backend @Min(0)
+                    max="9999"
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+
             <Form.Group className="mb-3">
-              <Form.Label>Price (KM)</Form.Label>
-              <Form.Control type="number" name="price" value={editData.price || ''} onChange={handleEditChange} />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label>Description</Form.Label>
-              <Form.Control as="textarea" rows={3} name="description" value={editData.description || ''} onChange={handleEditChange} />
+              <Form.Label className="fw-bold">Description</Form.Label>
+              <Form.Control 
+                as="textarea" 
+                rows={4} 
+                name="description" 
+                value={editData.description || ''} 
+                onChange={handleEditChange}
+                maxLength={550} 
+                placeholder="Provide more details about the property..."
+              />
             </Form.Group>
           </Form>
         </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowEditModal(false)}>Cancel</Button>
-          <Button variant="primary" onClick={handleSaveEdit}>Save Changes</Button>
+        <Modal.Footer className="bg-light">
+          <Button variant="outline-secondary" onClick={() => setShowEditModal(false)}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={handleSaveEdit} className="px-4">
+            Save Changes
+          </Button>
         </Modal.Footer>
       </Modal>
 
@@ -322,7 +515,8 @@ const RealEstateDetailsPage = () => {
             as="textarea" rows={3} 
             placeholder="Type your answer here..." 
             value={answer} 
-            onChange={e => setAnswer(e.target.value)} 
+            onChange={e => setAnswer(e.target.value)}
+            maxLength={500} 
           />
         </Modal.Body>
         <Modal.Footer>

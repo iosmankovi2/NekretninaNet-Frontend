@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Card,
   Button,
@@ -35,6 +36,27 @@ const AdminDashboard = () => {
     email: '',
     phoneNumber: ''
   });
+
+  const [logs, setLogs] = useState([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const activeTab = queryParams.get('tab') || 'users';
+
+  /* ================= FETCH LOGS ================= */
+    const fetchLogs = async () => {
+      setLoadingLogs(true);
+      try {
+        const res = await api.get('/admin/log');
+        setLogs(res.data || []);
+      } catch (err) {
+        console.error("Error fetching logs:", err);
+        setLogs([]);
+      } finally {
+        setLoadingLogs(false);
+      }
+    };
 
   /* ================= LOAD SUPPORT USERS ================= */
   useEffect(() => {
@@ -256,6 +278,7 @@ const validateCreateUser = () => {
   /* ================= UI ================= */
   return (
     <DashboardLayout role="ADMIN">
+    {activeTab === 'users' ? (
       <Card className="p-4 shadow-lg">
         <h4>User Account Management</h4>
 
@@ -313,6 +336,53 @@ const validateCreateUser = () => {
           + Create New User
         </Button>
       </Card>
+    ) : (
+        /* --- LOGS MODAL--- */
+              <Card className="p-4 shadow-lg">
+                <h4>Administrator Logs</h4>
+
+                <div className="mb-3">
+                  <Button
+                    variant="primary"
+                    onClick={fetchLogs}
+                    disabled={loadingLogs}
+                  >
+                    {loadingLogs ? 'Loading...' : 'Fetch Logs'}
+                  </Button>
+                </div>
+
+                <Table striped bordered hover responsive>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Admin ID</th>
+                      <th>Action</th>
+                      <th>Target Username</th>
+                      <th>Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {logs.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="text-center text-muted">
+                          No logs found. Click "Fetch Logs" to load data.
+                        </td>
+                      </tr>
+                    ) : (
+                      logs.map((log) => (
+                        <tr key={log.id}>
+                          <td>{log.id}</td>
+                          <td>{log.adminId}</td>
+                          <td>{log.action}</td>
+                          <td>{log.username}</td>
+                          <td>{new Date(log.timestamp).toLocaleString()}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </Table>
+              </Card>
+            )}
 
       {/* ================= CREATE MODAL ================= */}
       <Modal show={showCreateModal} onHide={() => setShowCreateModal(false)} centered>

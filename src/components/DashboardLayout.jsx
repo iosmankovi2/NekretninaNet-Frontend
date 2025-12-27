@@ -41,6 +41,7 @@ function DashboardLayout({ role, children }) {
     if (role === 'ADMIN') {
       return [
         { path: '/admin/dashboard', name: 'User Management' },
+        { path: '/admin/dashboard?tab=logs', name: 'Administrator Logs' },
       ];
     }
 

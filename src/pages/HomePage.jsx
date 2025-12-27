@@ -7,9 +7,9 @@ import api from '../api/api';
 function HomePage() {
   const navigate = useNavigate();
 
-  const [search, setSearch] = useState({
+const [search, setSearch] = useState({
     location: '',
-    type: '',
+    minPrice: '',
     maxPrice: '',
   });
 
@@ -24,8 +24,9 @@ function HomePage() {
     e.preventDefault();
 
     const params = new URLSearchParams();
+    
     if (search.location) params.append('location', search.location);
-    if (search.type) params.append('type', search.type);
+    if (search.minPrice) params.append('minPrice', search.minPrice);
     if (search.maxPrice) params.append('maxPrice', search.maxPrice);
 
     navigate(`/oglasi?${params.toString()}`);
@@ -72,14 +73,15 @@ function HomePage() {
 
                     <Col md={3} className="mb-3 mb-md-0">
                       <Form.Select
-                        name="type"
+                        name="minPrice"
                         className="rounded-pill"
                         onChange={handleChange}
+                        value={search.minPrice}
                       >
-                        <option value="">Tip nekretnine</option>
-                        <option value="APARTMENT">Stan</option>
-                        <option value="HOUSE">Kuća</option>
-                        <option value="BUSINESS">Poslovni prostor</option>
+                        <option value="">Min. cijena</option>
+                        <option value="50000">od 50,000 KM</option>
+                        <option value="100000">od 100,000 KM</option>
+                        <option value="150000">od 150,000 KM</option>
                       </Form.Select>
                     </Col>
 

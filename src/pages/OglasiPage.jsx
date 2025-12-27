@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Container, Row, Col, Card, Form, Button } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import api from '../api/api'; 
 
 const OglasiPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [oglasi, setOglasi] = useState([]);
   const [filteri, setFilteri] = useState({
@@ -14,43 +15,63 @@ const OglasiPage = () => {
     maxCijena: '',
   });
 
-  /* ================= LOAD ALL ADS ================= */
+  /* ================= INITIAL LOAD & URL SYNC ================= */
   useEffect(() => {
-    loadOglasi();
-  }, []);
+    // 1. Čitamo parametre iz URL-a (bilo da su došli sa Home ili iz samog filtera)
+    const queryParams = new URLSearchParams(location.search);
+    const loc = queryParams.get('location') || '';
+    const minP = queryParams.get('minPrice') || '';
+    const maxP = queryParams.get('maxPrice') || '';
 
-  const loadOglasi = async () => {
+    // 2. Ažuriramo polja u filteru da korisnik vidi šta je izabrao
+    setFilteri({
+      lokacija: loc,
+      minCijena: minP,
+      maxCijena: maxP
+    });
+
+    // 3. Pozivamo backend sa tim parametrima
+    fetchPodatke(loc, minP, maxP);
+  }, [location.search]); // Reaguje na svaku promjenu URL-a
+
+  // JEDNA funkcija za sve pozive prema bazi
+  const fetchPodatke = async (loc, minP, maxP) => {
     try {
-      const res = await api.get('/real-estates');
-      setOglasi(res.data);
+      const res = await api.get('/real-estates', {
+        params: {
+          location: loc || undefined,
+          minPrice: minP || undefined,
+          maxPrice: maxP || undefined,
+        },
+      });
+      setOglasi(res.data || []);
     } catch (err) {
-      console.error('Failed to load real estates');
+      // Ako si popravio backend na 200 OK, ovo će rijetko bacati error, 
+      // ali ostavljamo radi sigurnosti
+      setOglasi([]); 
+      console.error('Došlo je do greške pri dohvatanju.');
     }
   };
 
-  /* ================= FILTER ================= */
+  /* Poziv na dugme "Primijeni filter" */
+  const applyFilters = () => {
+    const params = new URLSearchParams();
+    if (filteri.lokacija) params.append('location', filteri.lokacija);
+    if (filteri.minCijena) params.append('minPrice', filteri.minCijena);
+    if (filteri.maxCijena) params.append('maxPrice', filteri.maxCijena);
+    
+    // Samo promijenimo URL. useEffect iznad će to detektovati i uraditi ostalo.
+    navigate(`/oglasi?${params.toString()}`);
+  };
+
   const handleFilterChange = (e) => {
     setFilteri({ ...filteri, [e.target.name]: e.target.value });
   };
 
-  const applyFilters = async () => {
-    try {
-      const res = await api.get('/real-estates', {
-        params: {
-          location: filteri.lokacija || undefined,
-          minPrice: filteri.minCijena || undefined,
-          maxPrice: filteri.maxCijena || undefined,
-        },
-      });
-      setOglasi(res.data);
-    } catch (err) {
-      console.error('Filtering failed');
-    }
-  };
-
+  /* Poziv na dugme "Poništi filter" */
   const resetFilters = () => {
     setFilteri({ lokacija: '', minCijena: '', maxCijena: '' });
-    loadOglasi();
+    navigate('/oglasi'); // Vraća na čistu rutu bez parametara
   };
 
   return (

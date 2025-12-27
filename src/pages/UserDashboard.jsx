@@ -8,6 +8,7 @@ import {
   Form,
   Badge,
   ListGroup,
+  Collapse
 } from 'react-bootstrap';
 import DashboardLayout from '../components/DashboardLayout';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -24,7 +25,7 @@ const descriptionRegex = /^[A-Za-z0-9 ._?-]*$/;
 
 const UserDashboard = () => {
   const [errors, setErrors] = useState({});
-const [adErrors, setAdErrors] = useState({});
+  const [adErrors, setAdErrors] = useState({});
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -39,10 +40,7 @@ const [adErrors, setAdErrors] = useState({});
   const [expandedId, setExpandedId] = useState(null);
   const [showSupportModal, setShowSupportModal] = useState(false);
 
-  const [supportForm, setSupportForm] = useState({
-    subject: '',
-    message: '',
-  });
+  const [supportForm, setSupportForm] = useState("");
 
   const [adForm, setAdForm] = useState({
     title: '',
@@ -63,59 +61,70 @@ const [adErrors, setAdErrors] = useState({});
     password: ''
   });
 
-const adFields = [
-  { label: 'Title', name: 'title', type: 'text' },
-  { label: 'Location', name: 'location', type: 'text' },
-  { label: 'Price', name: 'price', type: 'number' },
-  { label: 'Area', name: 'area', type: 'number' },
-  { label: 'Year Built', name: 'yearBuilt', type: 'number' },
-];
+  const adFields = [
+    { label: 'Title', name: 'title', type: 'text' },
+    { label: 'Location', name: 'location', type: 'text' },
+    { label: 'Price', name: 'price', type: 'number' },
+    { label: 'Area', name: 'area', type: 'number' },
+    { label: 'Year Built', name: 'yearBuilt', type: 'number' },
+  ];
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
 
   /* ================= LOAD DATA ================= */
   useEffect(() => {
- 
-  const userId = getUserIdFromToken();
   const username = getUsernameFromToken();
 
-  // === ACCOUNT DATA ===
-  api.get(`/user/account`)
-    .then(res => {
-        setAccountData({
-          firstName: res.data.firstName || '',
-          lastName: res.data.lastName || '',
-          username: res.data.username || '',
-          email: res.data.email || '',
-          phoneNumber: res.data.phoneNumber || '',
-          address: res.data.address || '',
-          password: ''
-        })
-        
-        
-
-api.get(`/real-estates/user`)
-  .then(res => setAds(res.data))
-  .catch(() => setAds([]));
-  // 1. Dohvatanje oglasa specifično za tog usera
-    if (username) {
-      api.get(`/real-estates/user/username/${username}`)
-        .then(res => setAds(res.data))
-        .catch(() => setAds([]));
+  // 1. Funkcija za account podatke
+  const fetchAccount = async () => {
+    try {
+      const res = await api.get(`/user/account`);
+      setAccountData({
+        firstName: res.data.firstName || '',
+        lastName: res.data.lastName || '',
+        username: res.data.username || '',
+        email: res.data.email || '',
+        phoneNumber: res.data.phoneNumber || '',
+        address: res.data.address || '',
+        password: ''
+      });
+    } catch (err) {
+      console.error("Error fetching account:", err);
     }
+  };
 
-    // === SUPPORT REQUESTS ===
-    api.get(`/support/requests`)
-      .then(res => setSupportRequests(res.data))
-      .catch(() => setSupportRequests([]));
+  // 2. Funkcija za oglase
+  const fetchAds = async () => {
+    if (!username) return;
+    try {
+      // Koristimo samo jedan, specifičniji endpoint
+      const res = await api.get(`/real-estates/user/username/${username}`);
+      setAds(res.data);
+    } catch (err) {
+      console.error("Error fetching ads:", err);
+      setAds([]);
+    }
+  };
 
-  
+  // 3. Funkcija za support upite
+  const fetchSupport = async () => {
+    try {
+      const res = await api.get(`/user/support-requests`);
+      setSupportRequests(res.data);
+    } 
+    catch (err) {
+      console.error("Error fetching support requests:", err);
+      setSupportRequests([]);
+    }
+  };
 
-      })
-      .catch(() => { });
+  // Pokrećemo sve tri funkcije paralelno
+  fetchAccount();
+  fetchAds();
+  fetchSupport();
 
-  }, []);
+}, []);
 
   /* ================= AD HANDLERS ================= */
   const handleAdChange = (e) => {
@@ -213,19 +222,29 @@ const handleCreateAd = async () => {
 
   /* ================= SUPPORT ================= */
   const handleCreateSupportRequest = async () => {
-    try {
-      const res = await api.post(
-        `/user/support-request`,
-        supportForm
-      );
-
-      setSupportRequests(prev => [res.data, ...prev]);
-      setSupportForm({ subject: '', message: '' });
-      setShowSupportModal(false);
-    } catch {
-      alert('Failed to send support request');
+  try {
+    // Provera pre slanja (isto što radi i backend)
+    if (!supportForm.trim()) {
+      alert("Please enter your question.");
+      return;
     }
-  };
+
+    const res = await api.post(
+      `/user/support-request`,
+      supportForm, // Šaljemo samo string
+      { headers: { 'Content-Type': 'text/plain' } } // Ovo rešava Error 400
+    );
+
+    // Backend vraća SupportRequestDTO, dodajemo ga u listu
+    setSupportRequests(prev => [res.data, ...prev]);
+    setSupportForm(""); // Resetujemo na prazan string
+    setShowSupportModal(false);
+    alert('Support request sent!');
+  } catch (err) {
+    console.error("Error:", err.response?.data);
+    alert(err.response?.data || 'Failed to send support request');
+  }
+};
 
   const toggleExpand = (id) => {
     setExpandedId(expandedId === id ? null : id);
@@ -421,34 +440,73 @@ const isAdFormValid =
             {supportRequests.length === 0 ? (
               <p className="text-muted">No requests submitted.</p>
             ) : (
-              <ListGroup>
-                {supportRequests.map(req => (
-                  <ListGroup.Item
-                    key={req.id}
-                    action
-                    onClick={() => toggleExpand(req.id)}
-                    className="mb-2"
-                  >
-                    <div className="d-flex justify-content-between">
-                      <strong>{req.subject}</strong>
-                      <Badge bg={req.status === 'ANSWERED' ? 'success' : 'warning'}>
-                        {req.status}
-                      </Badge>
-                    </div>
+              <ListGroup variant="flush">
+                {/* Zamijenite ListGroup.Item unutar supportRequests.map ovim blokom: */}
 
-                    {expandedId === req.id && (
-                      <div className="mt-3 small">
-                        <p><strong>Message:</strong> {req.message}</p>
-                        {req.answer && (
-                          <p className="text-success">
-                            <strong>Answer:</strong> {req.answer}
-                          </p>
-                        )}
+                  {supportRequests.map((req, index) => (
+                    <ListGroup.Item
+                      key={req.id}
+                      action
+                      onClick={() => toggleExpand(req.id)}
+                      className="mb-2 border rounded shadow-sm"
+                    >
+                      {/* GLAVNI RED: Prikazuje datum i status */}
+                      <div className="d-flex justify-content-between align-items-center py-1">
+                        <div className="d-flex align-items-center">
+                          <span className="text-muted me-3 small">#{index + 1}</span>
+                          <strong className="text-dark">
+                            {req.queryDate ? new Date(req.queryDate).toLocaleDateString() : 'No date'}
+                          </strong>
+
+                        </div>
+
+                        <div className="d-flex align-items-center">
+                          <Badge 
+                            bg={req.status === 'ANSWERED' ? 'success' : 'warning'} 
+                            className="px-3 py-2 me-2"
+                          >
+                            {req.status}
+                          </Badge>
+                          <span 
+                            style={{ 
+                              transition: 'transform 0.3s ease', 
+                              transform: expandedId === req.id ? 'rotate(180deg)' : 'rotate(0deg)' 
+                            }}
+                          >
+                            ▼
+                          </span>
+                        </div>
                       </div>
-                    )}
-                  </ListGroup.Item>
-                ))}
-              </ListGroup>
+
+                      {/* PROŠIRENI DIO */}
+                      <Collapse in={expandedId === req.id}>
+                        <div>
+                          <div className="mt-3 p-3 bg-light rounded border-top">
+                            
+                            {/* 1. VAŠE PITANJE - Uvijek se prikazuje */}
+                            <div className="mb-3">
+                              <label className="text-muted small fw-bold text-uppercase d-block mb-1">Your Question:</label>
+                              <p className="mb-0 text-dark fw-medium" style={{ whiteSpace: 'pre-wrap' }}>
+                                {req.question}
+                              </p>
+                            </div>
+
+                            {/* 2. ODGOVOR - Prikazuje se SAMO ako req.response postoji */}
+                            {req.response && (
+                              <div className="pt-3 border-top border-success-subtle">
+                                <label className="text-success small fw-bold text-uppercase d-block mb-1">Support Answer:</label>
+                                <div className="p-2 rounded bg-white border-start border-success border-3 shadow-sm">
+                                  <p className="mb-0 text-dark">{req.response}</p>
+                                </div>
+                              </div>
+                            )}
+
+                          </div>
+                        </div>
+                      </Collapse>                      
+                    </ListGroup.Item>
+                  ))}
+                </ListGroup>
             )}
           </Card>
         </Tab>
@@ -642,26 +700,22 @@ const isAdFormValid =
         </Modal.Header>
         <Modal.Body>
           <Form>
-            <Form.Group className="mb-3">
-              <Form.Label>Subject</Form.Label>
-              <Form.Control
-                value={supportForm.subject}
-                onChange={(e) =>
-                  setSupportForm({ ...supportForm, subject: e.target.value })
-                }
-              />
-            </Form.Group>
-
             <Form.Group>
-              <Form.Label>Message</Form.Label>
+              <Form.Label>Your Question</Form.Label>
               <Form.Control
                 as="textarea"
-                rows={4}
-                value={supportForm.message}
-                onChange={(e) =>
-                  setSupportForm({ ...supportForm, message: e.target.value })
-                }
+                rows={5}
+                placeholder="Type your question here..."
+                value={supportForm} // Veza sa string state-om
+                onChange={(e) => setSupportForm(e.target.value)}
+                isInvalid={supportForm.length > 500}
               />
+              <Form.Control.Feedback type="invalid">
+                Question cannot exceed 500 characters.
+              </Form.Control.Feedback>
+              <small className="text-muted">
+                {supportForm.length}/500 characters
+              </small>
             </Form.Group>
           </Form>
         </Modal.Body>
@@ -669,7 +723,10 @@ const isAdFormValid =
           <Button variant="secondary" onClick={() => setShowSupportModal(false)}>
             Cancel
           </Button>
-          <Button onClick={handleCreateSupportRequest}>
+          <Button 
+            onClick={handleCreateSupportRequest}
+            disabled={!supportForm || !supportForm.trim() || supportForm.length > 500}
+          >
             Send
           </Button>
         </Modal.Footer>

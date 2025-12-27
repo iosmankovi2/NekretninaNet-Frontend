@@ -34,9 +34,9 @@ const RealEstateDetailsPage = () => {
           const ownership = myAdsRes.data.some(myAd => myAd.id === parseInt(id));
           setIsOwner(ownership);
 
-          if (ownership) {
-            loadInquiries(); 
-          }
+          // Pozovi loadInquiries UVIJEK ako je ulogovan USER
+          // Backend će se pobrinuti da mu vrati ili SVE (ako je vlasnik) ili SAMO NJEGOVE (ako nije)
+          loadInquiries(); 
         }
         loadReviews();
       } catch (err) {
@@ -78,7 +78,10 @@ const RealEstateDetailsPage = () => {
       await api.patch(`/real-estates/${id}`, editData);
       setShowEditModal(false);
       window.location.reload();
-    } catch (err) { alert('Update failed'); }
+    } catch (err) { 
+      const errorMsg = err.response?.data?.message || err.response?.data || 'Update failed';
+      alert(errorMsg); 
+  }
   };
 
   const handleDelete = async () => {
@@ -90,28 +93,55 @@ const RealEstateDetailsPage = () => {
 
   const handleAnswerSubmit = async () => {
     try {
-      await api.patch(`/user/real-estate-queries/${selectedInquiry.id}`, { response: answer });
-      setSelectedInquiry(null);
-      setAnswer('');
-      loadInquiries();
-    } catch (e) { alert("Error sending answer"); }
+        await api.patch(`/user/real-estate-queries/${selectedInquiry.id}`, 
+            answer, 
+            { headers: { 'Content-Type': 'text/plain' } }
+        );
+        
+        setSelectedInquiry(null);
+        setAnswer('');
+        loadInquiries();
+    } catch (e) { 
+        const errorMsg = e.response?.data || "Error sending answer";
+        alert(errorMsg); 
+    }
   };
 
   const handleSendQuestion = async () => {
+    if (!userQuestion.trim()) {
+      alert("Please enter a question.");
+      return;
+    }
+
     try {
-      await api.post(`/user/real-estate-query/${id}`, { 
-        realEstateId: id, 
-        question: userQuestion 
-      });
+      await api.post(`/user/real-estate-query/${id}`, 
+        userQuestion,
+        { headers: { 'Content-Type': 'text/plain' } } 
+      );
+      
       setUserQuestion('');
       alert("Inquiry sent to the owner!");
-    } catch (err) { alert("Error sending inquiry"); }
+      loadInquiries();
+    } catch (err) {
+      const errorMsg = err.response?.data || "Error sending inquiry";
+      alert(errorMsg); 
+    }
   };
 
   if (!ad) return <Container className="mt-5 text-center">Loading...</Container>;
 
   return (
     <Container className="my-5">
+      {/* --- BACK BUTTON --- */}
+      <div className="mb-4">
+        <Button 
+          variant="outline-secondary" 
+          onClick={() => navigate('/')}
+          className="d-flex align-items-center gap-2"
+        >
+          ← Back to Home Page
+        </Button>
+      </div>
       <Row>
         <Col lg={8}>
           {/* --- AD DETAILS --- */}
@@ -119,7 +149,16 @@ const RealEstateDetailsPage = () => {
             <div className="d-flex justify-content-between align-items-start">
               <div>
                 <h2 className="fw-bold text-primary">{ad.title}</h2>
-                <p className="text-muted"><i className="bi bi-geo-alt"></i> {ad.location}</p>
+                <div className="d-flex flex-column gap-1 mb-3">
+                  <span className="text-muted">
+                    <i className="bi bi-geo-alt-fill me-1"></i> {ad.location}
+                  </span>
+                  <span className="text-dark small">
+                    <i className="bi bi-person-circle me-1"></i> 
+                    Owner: <strong>{ad.ownerUsername || 'Unknown User'}</strong> 
+                    {ad.user?.firstName && ` (${ad.user.firstName} ${ad.user.lastName})`}
+                  </span>
+              </div>
               </div>
               <Badge bg={ad.status === 'ACTIVE' ? 'success' : 'secondary'} className="px-3 py-2">
                 {ad.status}
@@ -188,19 +227,50 @@ const RealEstateDetailsPage = () => {
             </Card>
           )}
 
-          {/* --- CONTACT FORM (VISITOR VIEW) --- */}
+          {/* --- CONTACT FORM & FEEDBACK (VISITOR VIEW) --- */}
           {role === 'USER' && !isOwner && (
+          <>
+            {/* Prikaz korisnikovih prethodnih upita i odgovora */}
+            {inquiries.length > 0 && (
+              <Card className="p-3 shadow-sm mb-4 border-0 bg-light">
+                <h6 className="fw-bold border-bottom pb-2">My Previous Inquiries</h6>
+                <ListGroup variant="flush">
+                  {inquiries.map(iq => (
+                    <ListGroup.Item key={iq.id} className="bg-transparent px-0 border-0 mb-3">
+                      <div className="p-3 rounded bg-white shadow-sm border">
+                        <div className="small text-muted mb-1">My Question:</div>
+                        <div className="fw-bold mb-2" style={{ fontSize: '0.9rem' }}>{iq.question}</div>
+                        
+                        {iq.response ? (
+                          <div className="p-2 bg-success-subtle border-start border-success border-3 rounded">
+                            <div className="small text-success fw-bold">Owner's Answer:</div>
+                            <div style={{ fontSize: '0.85rem' }}>{iq.response}</div>
+                          </div>
+                        ) : (
+                          <Badge bg="secondary" className="fw-normal">Awaiting response...</Badge>
+                        )}
+                      </div>
+                    </ListGroup.Item>
+                  ))}
+                </ListGroup>
+              </Card>
+            )}
+
+            {/* Forma za slanje novog upita (ostaje ista, ali sad je ispod liste) */}
             <Card className="p-3 shadow-sm mb-4 border-primary">
-              <h6>Contact Seller</h6>
+              <h6 className="fw-bold">Contact Seller</h6>
               <Form.Control 
                 as="textarea" rows={3} className="mb-2" 
                 placeholder="Ask about price, availability, or location..." 
                 value={userQuestion}
                 onChange={(e) => setUserQuestion(e.target.value)}
               />
-              <Button variant="primary" className="w-100" onClick={handleSendQuestion}>Send Inquiry</Button>
+              <Button variant="primary" className="w-100" onClick={handleSendQuestion}>
+                Send Inquiry
+              </Button>
             </Card>
-          )}
+          </>
+        )}
 
           {/* --- TECHNICAL SUPPORT --- */}
           {(role === 'USER' || role === 'SUPPORT') && (

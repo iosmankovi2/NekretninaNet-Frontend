@@ -90,8 +90,8 @@ if (loading) {
         />
 
         {/* ===== REAL ESTATE (USER ADS) ===== */}
-       <Route path="/real-estate/:id" element={<RealEstateDetailsPage />} />
-        <Route path="/real-estate/create" element={<CreateRealEstatePage />} />
+       <Route path="/real-estates/:id" element={<RealEstateDetailsPage />} />
+        <Route path="/real-estates/create" element={<CreateRealEstatePage />} />
   
       </Routes>
     </Router>

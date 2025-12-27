@@ -19,9 +19,9 @@ const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
 const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
-const titleRegex = /^[A-Za-z0-9 ]+$/;
-const locationRegex = /^[A-Za-z0-9. ]+$/;
-const descriptionRegex = /^[A-Za-z0-9 ._?-]*$/;
+const titleRegex = /^[A-Za-z0-9 čćžšđČĆŽŠĐ]+$/;
+const locationRegex = /^[A-Za-z0-9. čćžšđČĆŽŠĐ]+$/;
+const descriptionRegex = /^[A-Za-z0-9 .,!?\-()čćžšđČĆŽŠĐ\n\r]*$/;
 
 const UserDashboard = () => {
   const [errors, setErrors] = useState({});
@@ -74,57 +74,53 @@ const UserDashboard = () => {
 
   /* ================= LOAD DATA ================= */
   useEffect(() => {
-  const username = getUsernameFromToken();
+    // 1. Funkcija za account podatke
+    const fetchAccount = async () => {
+      try {
+        const res = await api.get(`/user/account`);
+        setAccountData({
+          firstName: res.data.firstName || '',
+          lastName: res.data.lastName || '',
+          username: res.data.username || '',
+          email: res.data.email || '',
+          phoneNumber: res.data.phoneNumber || '',
+          address: res.data.address || '',
+          password: ''
+        });
+      } catch (err) {
+        console.error("Error fetching account:", err);
+      }
+    };
 
-  // 1. Funkcija za account podatke
-  const fetchAccount = async () => {
-    try {
-      const res = await api.get(`/user/account`);
-      setAccountData({
-        firstName: res.data.firstName || '',
-        lastName: res.data.lastName || '',
-        username: res.data.username || '',
-        email: res.data.email || '',
-        phoneNumber: res.data.phoneNumber || '',
-        address: res.data.address || '',
-        password: ''
-      });
-    } catch (err) {
-      console.error("Error fetching account:", err);
-    }
-  };
+    // 2. Funkcija za oglase - SADA POGAĐA ISPRAVAN ENDPOINT
+    const fetchAds = async () => {
+      try {
+        console.log("Fetching ads for current user...");
+        const res = await api.get('/real-estates/user');
+        console.log("Ads received:", res.data);
+        setAds(res.data);
+      } catch (err) {
+        console.error("Error fetching ads:", err);
+        setAds([]);
+      }
+    };
 
-  // 2. Funkcija za oglase
-  const fetchAds = async () => {
-    if (!username) return;
-    try {
-      // Koristimo samo jedan, specifičniji endpoint
-      const res = await api.get(`/real-estates/user/username/${username}`);
-      setAds(res.data);
-    } catch (err) {
-      console.error("Error fetching ads:", err);
-      setAds([]);
-    }
-  };
+    // 3. Funkcija za support upite
+    const fetchSupport = async () => {
+      try {
+        const res = await api.get(`/user/support-requests`);
+        setSupportRequests(res.data);
+      } catch (err) {
+        console.error("Error fetching support requests:", err);
+        setSupportRequests([]);
+      }
+    };
 
-  // 3. Funkcija za support upite
-  const fetchSupport = async () => {
-    try {
-      const res = await api.get(`/user/support-requests`);
-      setSupportRequests(res.data);
-    } 
-    catch (err) {
-      console.error("Error fetching support requests:", err);
-      setSupportRequests([]);
-    }
-  };
-
-  // Pokrećemo sve tri funkcije paralelno
-  fetchAccount();
-  fetchAds();
-  fetchSupport();
-
-}, []);
+    // Pokrećemo sve
+    fetchAccount();
+    fetchAds();
+    fetchSupport();
+  }, []);
 
   /* ================= AD HANDLERS ================= */
   const handleAdChange = (e) => {
@@ -137,47 +133,63 @@ const UserDashboard = () => {
   const validateAd = () => {
   const newErrors = {};
 
-  if (!adForm.title.trim()) {
+  // Title: @NotBlank, @Size(max=100), @Pattern
+  if (!adForm.title || !adForm.title.trim()) {
     newErrors.title = 'Title cannot be blank';
   } else if (adForm.title.length > 100) {
-    newErrors.title = 'Max 100 characters';
+    newErrors.title = 'Title cannot exceed 100 characters';
   } else if (!titleRegex.test(adForm.title)) {
-    newErrors.title = 'Only letters, numbers and spaces allowed';
+    newErrors.title = 'Title can contain letters, numbers, and spaces';
   }
 
-  if (!adForm.price) {
-    newErrors.price = 'Price is required';
-  } else if (adForm.price <= 0) {
-    newErrors.price = 'Price must be positive';
-  } else if (adForm.price > 1_000_000_000) {
-    newErrors.price = 'Price is too high';
+  // Price: @NotNull, @Positive, @Max(10,000,000)
+  if (adForm.price === '' || adForm.price === null) {
+    newErrors.price = 'Price cannot be null';
+  } else {
+    const priceNum = Number(adForm.price);
+    if (priceNum <= 0) {
+      newErrors.price = 'Price must be positive';
+    } else if (priceNum > 10000000) {
+      newErrors.price = 'Price cannot exceed 10,000,000';
+    }
   }
 
-  if (!adForm.location.trim()) {
+  // Location: @NotBlank, @Size(max=50), @Pattern
+  if (!adForm.location || !adForm.location.trim()) {
     newErrors.location = 'Location cannot be blank';
   } else if (adForm.location.length > 50) {
-    newErrors.location = 'Max 50 characters';
+    newErrors.location = 'Location cannot exceed 50 characters';
   } else if (!locationRegex.test(adForm.location)) {
-    newErrors.location = 'Invalid location format';
+    newErrors.location = 'Location can contain letters, numbers, spaces and dots';
   }
 
-  if (adForm.area && adForm.area <= 0) {
-    newErrors.area = 'Area must be positive';
-  } else if (adForm.area > 10_000) {
-    newErrors.area = 'Area is too large';
+  // Area: @Positive, @Max(10,000)
+  if (adForm.area) {
+    const areaNum = Number(adForm.area);
+    if (areaNum <= 0) {
+      newErrors.area = 'Area must be positive';
+    } else if (areaNum > 10000) {
+      newErrors.area = 'Area cannot exceed 10,000 m²';
+    }
   }
 
-  if (adForm.yearBuilt && (adForm.yearBuilt < 0 || adForm.yearBuilt > 9999)) {
-    newErrors.yearBuilt = 'Year must be between 0 and 9999';
+  // Year Built: @Min(0), @Max(9999)
+  if (adForm.yearBuilt !== '' && adForm.yearBuilt !== null) {
+    const yearNum = Number(adForm.yearBuilt);
+    if (yearNum < 0) {
+      newErrors.yearBuilt = 'Year built cannot be negative';
+    } else if (yearNum > 9999) {
+      newErrors.yearBuilt = 'Year built cannot exceed 9999';
+    }
   }
 
-  if (adForm.description && adForm.description.length > 550) {
-    newErrors.description = 'Max 550 characters';
-  } else if (
-    adForm.description &&
-    !descriptionRegex.test(adForm.description)
-  ) {
-    newErrors.description = 'Invalid characters in description';
+  // Description: @Size(max=550), @Pattern
+  if (adForm.description) {
+    if (adForm.description.length > 550) {
+      newErrors.description = 'Description cannot exceed 550 characters';
+    } else if (!descriptionRegex.test(adForm.description)) {
+      newErrors.description = 'Description contains invalid characters';
+    }
   }
 
   setAdErrors(newErrors);
@@ -416,7 +428,7 @@ const isAdFormValid =
                 <Card
                   key={ad.id}
                   className="p-3 mb-2 shadow-sm"
-                  onClick={() => navigate(`/real-estate/${ad.id}`)}
+                  onClick={() => navigate(`/real-estates/${ad.id}`)}
                   style={{ cursor: 'pointer' }}
                 >
                   <h5>{ad.title}</h5>

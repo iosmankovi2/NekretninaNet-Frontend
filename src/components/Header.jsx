@@ -46,7 +46,7 @@ function Header() {
         switch (role) {
             case 'ADMIN': return '/admin/dashboard';
             case 'SUPPORT': return '/support/dashboard';
-            case 'REGISTERED': return '/user/dashboard';
+            case 'USER': return '/user/dashboard';
             default: return '/';
         }
     };

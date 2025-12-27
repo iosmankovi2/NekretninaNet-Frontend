@@ -36,7 +36,7 @@ const SupportDashboard = () => {
   const [modalType, setModalType] = useState(null);
   const [answerText, setAnswerText] = useState('');
 
-  const [search, setSearch] = useState({ property: '', username: '' });
+  //const [search, setSearch] = useState({ property: '', username: '' });
   const [error, setError] = useState('');
   const [errors, setErrors] = useState({});
 
@@ -81,6 +81,7 @@ const SupportDashboard = () => {
       const res = await api.get('/support/reviews', {
         params: { username }
       });
+      //console.log("Podaci sa backenda za korisnika " + username + ":", res.data);
       setReviews(res.data);
       setError('');
     } catch (err) {
@@ -221,6 +222,25 @@ const validateUser = () => {
 
   /* ================= REQUEST ACTIONS ================= */
   const sendAnswer = async () => {
+    setErrors({});
+      // 1. Osnovna frontend validacija (isto kao na backendu)
+    if (!answerText.trim()) {
+      setErrors({ api: "Response must not be blank" });
+      return;
+    }
+
+    if (answerText.length > 500) {
+      setErrors({ api: "Response cannot be longer than 500 characters" });
+      return;
+    }
+
+    // Regex provera (podudaranje sa tvojim backend Regexom)
+    const responseRegex = /^[A-Za-z0-9 .,!?\-()čćžšđČĆŽŠĐ]*$/;
+    if (!responseRegex.test(answerText)) {
+      setErrors({ api: "Response contains invalid characters" });
+      return;
+    }
+    
     try {
       const res = await api.patch(
         `/support/request/${selected.id}`,
@@ -240,17 +260,19 @@ const validateUser = () => {
       );
 
       closeModal();
-    } catch {
-      alert('Failed to send answer');
+    } catch(err) {
+      // Hvatanje grešaka sa backenda (npr. validacija ili 404)
+      const msg = err.response?.data?.message || 'Failed to send answer';
+      setErrors({ api: msg });
+        alert('Failed to send answer');
     }
   };
 
 
   const sortedRequests = [...requests].sort((a, b) => {
 
-    if (a.response && !b.response) return -1;
-    if (!a.response && b.response) return 1;
-
+    if (!a.response && b.response) return -1;
+    if (a.response && !b.response) return 1;
 
     return new Date(b.queryDate) - new Date(a.queryDate);
   });
@@ -331,19 +353,6 @@ const validateUser = () => {
           <Card className="p-4 shadow-sm">
             <h4>Review management</h4>
 
-            {/* SEARCH POLJE */}
-            {/*<Form className="d-flex gap-2 mb-3">
-              <Form.Control
-                placeholder="Username"
-                value={search.username}
-                onChange={e => {
-                  const value = e.target.value;
-                  setSearch({ ...search, username: value });
-                  loadReviews(value);
-                }}
-              />
-            </Form>
-            */}
             {/* SEARCH POLJE U REVIEWS TABU */}
             <Form className="d-flex gap-2 mb-3" onSubmit={(e) => {
               e.preventDefault(); // Sprečava refresh stranice
@@ -360,16 +369,17 @@ const validateUser = () => {
             >
               Search
             </Button>
+
           </Form>
 
             {/* PORUKE */}
-            {!search.username && (
+            {!searchUsername && (
               <p className="text-muted">
                 Enter username to search for reviews.
               </p>
             )}
 
-            {search.username && reviews.length === 0 && (
+            {searchUsername && reviews.length === 0 && (
               <p className="text-muted">
                 No reviews found for this user.
               </p>
@@ -377,36 +387,52 @@ const validateUser = () => {
 
             {/* TABELA */}
             {reviews.length > 0 && (
-              <Table striped bordered hover>
+              <Table striped bordered hover className="mt-3">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Real estate</th>
-                    <th>User</th>
+                    {/* ID je uklonjen, Username je uklonjen */}
+                    <th>Rating</th>
                     <th>Comment</th>
+                    <th>Date</th>
+                    <th>Status</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {reviews.map(r => (
-                    <tr key={r.id}>
-                      <td>{r.id}</td>
-                      <td>{r.realEstate?.title || '-'}</td>
-                      <td>{r.user?.username}</td>
-                      <td>{r.comment}</td>
-                      <td>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => openModal('deleteReview', r)}
-                        >
-                          Delete
-                        </Button>
+                
+                {reviews.map(r => (
+                  <tr key={r.id}>
+                    {/* Rating sa zvjezdicom */}
+                    <td>
+                      <span className="fw-bold text-warning">{r.rating} ★</span>
                       </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
+          
+                    {/* Komentar */}
+                    <td>{r.comment}</td>
+
+                    {/* Datum formatiran na lokalni način */}
+                    <td>{r.date ? new Date(r.date).toLocaleDateString() : '-'}</td>
+                    
+                    
+                    {/* Status sa Badge-om za bolju preglednost */}
+                    <td>
+                      <Badge bg={r.status === 'ACTIVE' ? 'success' : 'secondary'}>
+                        {r.status}
+                      </Badge>
+                    </td>
+
+                    {/* Dugme za brisanje */}
+                    <td>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => openModal('deleteReview', r)}>
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody></Table>
             )}
           </Card>
         </Tab>
@@ -422,9 +448,8 @@ const validateUser = () => {
             <Table striped bordered hover>
               <thead>
                 <tr>
-                  <th>ID</th>
                   <th>User</th>
-                  <th>Question</th>
+                  <th>Date</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
@@ -436,9 +461,8 @@ const validateUser = () => {
                       onClick={() => setOpenRow(openRow === r.id ? null : r.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td>{r.id}</td>
                       <td>{r.user?.username}</td>
-                      <td>{r.question}</td>
+                      <td>{r.queryDate ? new Date(r.queryDate).toLocaleDateString() : '-'}</td>
                       <td>
                         <Badge bg={r.status === 'ANSWERED' ? 'success' : 'warning'}>
                           {r.status}
@@ -463,24 +487,13 @@ const validateUser = () => {
                       <td colSpan="5" className="p-0 border-0">
                         <Collapse in={openRow === r.id}>
                           <div className="p-3 bg-light">
-                            <p><strong>Created at:</strong> {new Date(r.queryDate).toLocaleDateString()}</p>
+                            <p><strong>Question:</strong> {r.question}</p>
                             <p><strong>Status:</strong> {r.status}</p>
 
                             <hr />
 
-                            <p><strong>User:</strong> {r.user?.username}</p>
-
-                            {r.realEstate && (
-                              <>
-                                <p><strong>Property title:</strong> {r.realEstate.title}</p>
-                                <p><strong>Location:</strong> {r.realEstate.location}</p>
-                                <p><strong>Price:</strong> {r.realEstate.price}</p>
-                              </>
-                            )}
-
                             {r.response && (
                               <>
-                                <hr />
                                 <p><strong>Answer:</strong></p>
                                 <p>{r.response}</p>
                               </>
@@ -607,6 +620,11 @@ const validateUser = () => {
       <Modal show={modalType === 'answer'} onHide={closeModal} centered>
         <Modal.Header closeButton><Modal.Title>Answer request</Modal.Title></Modal.Header>
         <Modal.Body>
+          {/* DODAJ OVO OVDJE */}
+          {errors.api && (
+            <div className="alert alert-danger py-2">{errors.api}</div>
+          )}
+          
           <p><strong>Question:</strong> {selected?.question}</p>
           <Form.Control as="textarea" rows={4}
             value={answerText}

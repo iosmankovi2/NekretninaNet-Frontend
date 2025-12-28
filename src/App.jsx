@@ -11,6 +11,7 @@ import OglasiPage from './pages/OglasiPage';
 import AdminDashboard from './pages/AdminDashboard';
 import SupportDashboard from './pages/SupportDashboard';
 import UserDashboard from './pages/UserDashboard';
+import { Navigate } from 'react-router-dom';
 
 /* === REAL ESTATE PAGES === */
 import CreateRealEstatePage from './pages/CreateRealEstatePage';
@@ -92,6 +93,8 @@ if (loading) {
         {/* ===== REAL ESTATE (USER ADS) ===== */}
        <Route path="/real-estates/:id" element={<RealEstateDetailsPage />} />
         <Route path="/real-estates/create" element={<CreateRealEstatePage />} />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
   
       </Routes>
     </Router>

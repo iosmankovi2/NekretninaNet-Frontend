@@ -162,6 +162,20 @@ const SupportDashboard = () => {
     } catch { alert('Delete operation failed'); }
   };
 
+  const deleteReview = async () => {
+    try {
+      
+      await api.delete(`/support/review/${selected.id}`);
+      
+      setReviews(reviews.filter(r => r.id !== selected.id));
+      
+      closeModal();
+    } catch (err) {
+      alert('Failed to delete review');
+      //console.error(err);
+    }
+  };
+
   const sortedRequests = [...requests].sort((a, b) => {
     if (!a.response && b.response) return -1;
     if (a.response && !b.response) return 1;
@@ -444,7 +458,7 @@ const SupportDashboard = () => {
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={closeModal}>Cancel</Button>
-          <Button variant="danger" onClick={modalType === 'deleteUser' ? deleteUser : () => {}}>Confirm Delete</Button>
+          <Button variant="danger" onClick={modalType === 'deleteUser' ? deleteUser : deleteReview}>Confirm Delete</Button>
         </Modal.Footer>
       </Modal>
     </DashboardLayout>

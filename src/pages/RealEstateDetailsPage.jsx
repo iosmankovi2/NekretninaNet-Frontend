@@ -236,7 +236,7 @@ const RealEstateDetailsPage = () => {
   return (
     <Container className="my-5">
       <div className="mb-4">
-        <Button variant="outline-secondary" onClick={() => navigate('/')}>← Back</Button>
+        <Button variant="outline-secondary" onClick={() => navigate('/oglasi')}>← Back</Button>
       </div>
 
       <Row>
@@ -284,25 +284,54 @@ const RealEstateDetailsPage = () => {
         </Col>
 
         <Col lg={4}>
-          {isOwner && (
-            <Card className="p-3 shadow-sm mb-4 border-0 bg-light">
-              <h6 className="fw-bold border-bottom pb-2">Inquiries ({inquiries.length})</h6>
-              <ListGroup variant="flush">
-                {sortedInquiries.map(iq => (
-                  <ListGroup.Item key={iq.id} className="bg-transparent px-0 mb-2 border-0">
-                    <div 
-                      className={`p-3 rounded shadow-sm ${iq.response ? 'bg-white border' : 'bg-warning-subtle border border-warning'}`}
-                      onClick={() => !iq.response && setSelectedInquiry(iq)}
-                      style={{ cursor: iq.response ? 'default' : 'pointer' }}
-                    >
-                      <div className="fw-bold small">{iq.question}</div>
-                      {iq.response ? <div className="text-success small mt-2">✓ {iq.response}</div> : <Badge bg="warning" text="dark" className="mt-2">Answer</Badge>}
-                    </div>
-                  </ListGroup.Item>
-                ))}
-              </ListGroup>
-            </Card>
-          )}
+          {role === 'USER' && inquiries.length > 0 && (
+  <Card className="p-3 shadow-sm mb-4 border-0 bg-light">
+    {/* IZMJENA: Dinamički naslov koji se prilagođava posjetiocu */}
+    <h6 className="fw-bold border-bottom pb-2">
+      {isOwner ? `Inquiries (${inquiries.length})` : "My Inquiries"}
+    </h6>
+
+    <ListGroup variant="flush">
+      {sortedInquiries.map((iq) => (
+        <ListGroup.Item key={iq.id} className="bg-transparent px-0 mb-2 border-0">
+          <div
+            className={`p-3 rounded shadow-sm ${
+              iq.response ? "bg-white border" : "bg-warning-subtle border border-warning"
+            }`}
+            
+            /* IZMJENA: Samo vlasnik može otvoriti modal za odgovor klikom na neodgovoreni upit */
+            onClick={() => isOwner && !iq.response && setSelectedInquiry(iq)}
+            
+            /* IZMJENA: Kursor se mijenja u pointer (ruku) samo vlasniku kako bi znao da može kliknuti */
+            style={{ 
+              cursor: (isOwner && !iq.response) ? "pointer" : "default" 
+            }}
+          >
+            {/* Pitanje korisnika */}
+            <div className="fw-bold small">{iq.question}</div>
+
+            {/* Prikaz odgovora ili statusnog bedža */}
+            {iq.response ? (
+              <div className="text-success small mt-2">✓ {iq.response}</div>
+            ) : (
+              <Badge bg="warning" text="dark" className="mt-2">
+                {/* IZMJENA: Tekst na bedžu zavisi od toga ko gleda */}
+                {isOwner ? "Answer" : "Awaiting response..."}
+              </Badge>
+            )}
+
+            {/* Opcionalno: Vlasniku prikazujemo ko ga je pitao */}
+            {isOwner && iq.senderUsername && (
+              <div className="text-muted mt-2" style={{ fontSize: '10px' }}>
+                From: {iq.senderUsername}
+              </div>
+            )}
+          </div>
+        </ListGroup.Item>
+      ))}
+    </ListGroup>
+  </Card>
+)}
 
           {role === 'USER' && !isOwner && (
           <>

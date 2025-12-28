@@ -8,757 +8,428 @@ import {
   Form,
   Badge,
   ListGroup,
-  Collapse
+  Collapse,
+  Row,
+  Col
 } from 'react-bootstrap';
 import DashboardLayout from '../components/DashboardLayout';
 import { useLocation, useNavigate } from 'react-router-dom';
-import api, { getUserIdFromToken, getUsernameFromToken } from '../api/api'
+import api, { getUsernameFromToken } from '../api/api';
 
-
+// Regex Patterns
 const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
-const usernameRegex = /^[A-Za-z0-9._]{4,15}$/;
+const usernameRegex = /^[A-Za-z0-9._]+$/;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
 const titleRegex = /^[A-Za-z0-9 čćžšđČĆŽŠĐ]+$/;
 const locationRegex = /^[A-Za-z0-9. čćžšđČĆŽŠĐ]+$/;
 const descriptionRegex = /^[A-Za-z0-9 .,!?\-()čćžšđČĆŽŠĐ\n\r]*$/;
+const supportRegex = /^[A-Za-z0-9 .,!?\-()čćžšđČĆŽŠĐ]*$/;
 
 const UserDashboard = () => {
-  const [errors, setErrors] = useState({});
-  const [adErrors, setAdErrors] = useState({});
-
   const location = useLocation();
   const navigate = useNavigate();
-  const activeTab =
-    new URLSearchParams(location.search).get('tab') || 'ads';
+  const activeTab = new URLSearchParams(location.search).get('tab') || 'ads';
 
   /* ================= STATE ================= */
   const [ads, setAds] = useState([]);
   const [showAdModal, setShowAdModal] = useState(false);
+  const [adErrors, setAdErrors] = useState({});
+  const [adForm, setAdForm] = useState({
+    title: '', price: '', location: '', area: '', yearBuilt: '', description: '',
+  });
 
   const [supportRequests, setSupportRequests] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [showSupportModal, setShowSupportModal] = useState(false);
-
   const [supportForm, setSupportForm] = useState("");
-
-  const [adForm, setAdForm] = useState({
-    title: '',
-    price: '',
-    location: '',
-    area: '',
-    yearBuilt: '',
-    description: '',
-  });
+  const [supportError, setSupportError] = useState(null);
 
   const [accountData, setAccountData] = useState({
-    firstName: '',
-    lastName: '',
-    username: '',
-    email: '',
-    phoneNumber: '',
-    address: '',
-    password: ''
+    firstName: '', lastName: '', username: '', email: '', phoneNumber: '', address: '', password: ''
   });
-
-  const adFields = [
-    { label: 'Title', name: 'title', type: 'text' },
-    { label: 'Location', name: 'location', type: 'text' },
-    { label: 'Price', name: 'price', type: 'number' },
-    { label: 'Area', name: 'area', type: 'number' },
-    { label: 'Year Built', name: 'yearBuilt', type: 'number' },
-  ];
-
+  const [accountErrors, setAccountErrors] = useState({});
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-
 
   /* ================= LOAD DATA ================= */
   useEffect(() => {
-    // 1. Funkcija za account podatke
-    const fetchAccount = async () => {
+    const fetchData = async () => {
       try {
-        const res = await api.get(`/user/account`);
-        setAccountData({
-          firstName: res.data.firstName || '',
-          lastName: res.data.lastName || '',
-          username: res.data.username || '',
-          email: res.data.email || '',
-          phoneNumber: res.data.phoneNumber || '',
-          address: res.data.address || '',
-          password: ''
-        });
+        const [accRes, adsRes, suppRes] = await Promise.all([
+          api.get('/user/account'),
+          api.get('/real-estates/user'),
+          api.get('/user/support-requests')
+        ]);
+        setAccountData({ ...accRes.data, password: '' });
+        setAds(adsRes.data);
+        setSupportRequests(suppRes.data);
       } catch (err) {
-        console.error("Error fetching account:", err);
+        console.error("Error loading dashboard data:", err);
       }
     };
-
-    // 2. Funkcija za oglase - SADA POGAĐA ISPRAVAN ENDPOINT
-    const fetchAds = async () => {
-      try {
-        console.log("Fetching ads for current user...");
-        const res = await api.get('/real-estates/user');
-        console.log("Ads received:", res.data);
-        setAds(res.data);
-      } catch (err) {
-        console.error("Error fetching ads:", err);
-        setAds([]);
-      }
-    };
-
-    // 3. Funkcija za support upite
-    const fetchSupport = async () => {
-      try {
-        const res = await api.get(`/user/support-requests`);
-        setSupportRequests(res.data);
-      } catch (err) {
-        console.error("Error fetching support requests:", err);
-        setSupportRequests([]);
-      }
-    };
-
-    // Pokrećemo sve
-    fetchAccount();
-    fetchAds();
-    fetchSupport();
+    fetchData();
   }, []);
 
-  /* ================= AD HANDLERS ================= */
+  /* ================= REAL-TIME AD VALIDATION ================= */
+  const validateAdField = (name, value) => {
+    let error = null;
+    switch (name) {
+      case 'title':
+        if (!value.trim()) error = "Title is required";
+        else if (value.length > 100) error = "Max 100 characters";
+        else if (!titleRegex.test(value)) error = "Invalid characters";
+        break;
+      case 'price':
+        const p = Number(value);
+        if (!value) error = "Price is required";
+        else if (p <= 0 || p > 10000000) error = "Price must be 1 - 10,000,000";
+        break;
+      case 'location':
+        if (!value.trim()) error = "Location is required";
+        else if (value.length > 50) error = "Max 50 characters";
+        else if (!locationRegex.test(value)) error = "Invalid characters";
+        break;
+      case 'area':
+        if (value && (Number(value) <= 0 || Number(value) > 10000)) error = "Area must be 1 - 10,000 m²";
+        break;
+      case 'yearBuilt':
+        if (value && (Number(value) < 0 || Number(value) > 9999)) error = "Invalid year";
+        break;
+      case 'description':
+        if (value && value.length > 550) error = "Max 550 characters";
+        else if (value && !descriptionRegex.test(value)) error = "Invalid characters";
+        break;
+      default: break;
+    }
+    return error;
+  };
+
   const handleAdChange = (e) => {
-    setAdForm({
-      ...adForm,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    setAdForm(prev => ({ ...prev, [name]: value }));
+    const error = validateAdField(name, value);
+    setAdErrors(prev => ({ ...prev, [name]: error, server: null }));
   };
 
-  const validateAd = () => {
-  const newErrors = {};
-
-  // Title: @NotBlank, @Size(max=100), @Pattern
-  if (!adForm.title || !adForm.title.trim()) {
-    newErrors.title = 'Title cannot be blank';
-  } else if (adForm.title.length > 100) {
-    newErrors.title = 'Title cannot exceed 100 characters';
-  } else if (!titleRegex.test(adForm.title)) {
-    newErrors.title = 'Title can contain letters, numbers, and spaces';
-  }
-
-  // Price: @NotNull, @Positive, @Max(10,000,000)
-  if (adForm.price === '' || adForm.price === null) {
-    newErrors.price = 'Price cannot be null';
-  } else {
-    const priceNum = Number(adForm.price);
-    if (priceNum <= 0) {
-      newErrors.price = 'Price must be positive';
-    } else if (priceNum > 10000000) {
-      newErrors.price = 'Price cannot exceed 10,000,000';
+  const handleCreateAd = async () => {
+    try {
+      const payload = {
+        ...adForm,
+        price: Number(adForm.price),
+        area: adForm.area ? Number(adForm.area) : null,
+        yearBuilt: adForm.yearBuilt ? Number(adForm.yearBuilt) : null,
+      };
+      const res = await api.post('/real-estates', payload);
+      setAds([res.data, ...ads]);
+      setShowAdModal(false);
+      setAdForm({ title: '', price: '', location: '', area: '', yearBuilt: '', description: '' });
+      alert("Ad published!");
+    } catch (err) {
+      setAdErrors(prev => ({ ...prev, server: err.response?.data?.message || "Failed to create ad" }));
     }
-  }
-
-  // Location: @NotBlank, @Size(max=50), @Pattern
-  if (!adForm.location || !adForm.location.trim()) {
-    newErrors.location = 'Location cannot be blank';
-  } else if (adForm.location.length > 50) {
-    newErrors.location = 'Location cannot exceed 50 characters';
-  } else if (!locationRegex.test(adForm.location)) {
-    newErrors.location = 'Location can contain letters, numbers, spaces and dots';
-  }
-
-  // Area: @Positive, @Max(10,000)
-  if (adForm.area) {
-    const areaNum = Number(adForm.area);
-    if (areaNum <= 0) {
-      newErrors.area = 'Area must be positive';
-    } else if (areaNum > 10000) {
-      newErrors.area = 'Area cannot exceed 10,000 m²';
-    }
-  }
-
-  // Year Built: @Min(0), @Max(9999)
-  if (adForm.yearBuilt !== '' && adForm.yearBuilt !== null) {
-    const yearNum = Number(adForm.yearBuilt);
-    if (yearNum < 0) {
-      newErrors.yearBuilt = 'Year built cannot be negative';
-    } else if (yearNum > 9999) {
-      newErrors.yearBuilt = 'Year built cannot exceed 9999';
-    }
-  }
-
-  // Description: @Size(max=550), @Pattern
-  if (adForm.description) {
-    if (adForm.description.length > 550) {
-      newErrors.description = 'Description cannot exceed 550 characters';
-    } else if (!descriptionRegex.test(adForm.description)) {
-      newErrors.description = 'Description contains invalid characters';
-    }
-  }
-
-  setAdErrors(newErrors);
-  return Object.keys(newErrors).length === 0;
-};
-
-
-const handleCreateAd = async () => {
-  if (!validateAd()) return;
-
-  const payload = {
-    title: adForm.title.trim(),
-    location: adForm.location.trim(),
-    description: adForm.description?.trim() || null,
-    price: Number(adForm.price),
-    area: adForm.area ? Number(adForm.area) : null,
-    yearBuilt: adForm.yearBuilt ? Number(adForm.yearBuilt) : null,
   };
 
-  try {
-    const res = await api.post(`/real-estates`, payload);
+  /* ================= REAL-TIME SUPPORT VALIDATION ================= */
+  const handleSupportChange = (e) => {
+    const val = e.target.value;
+    setSupportForm(val);
+    if (!val.trim()) setSupportError("Question is required");
+    else if (val.length > 500) setSupportError("Max 500 characters");
+    else if (!supportRegex.test(val)) setSupportError("Invalid characters detected");
+    else setSupportError(null);
+  };
 
-    setAds(prev => [res.data, ...prev]);
-    resetAdForm();
-    setShowAdModal(false);
-    alert("Oglas uspješno kreiran!");
-
-  } catch (err) {
-    console.error("Greška sa servera:", err.response?.data);
-    
-    // Ako backend vrati specifične greške po poljima, prikaži ih
-    if (err.response?.data?.errors) {
-      const msg = Object.entries(err.response.data.errors)
-        .map(([field, error]) => `${field}: ${error}`)
-        .join("\n");
-      alert("Validacija nije prošla:\n" + msg);
-    } else {
-      alert(err.response?.data?.message || 'Neuspješno kreiranje oglasa');
-    }
-  }
-};
-
-  /* ================= SUPPORT ================= */
   const handleCreateSupportRequest = async () => {
-  try {
-    // Provera pre slanja (isto što radi i backend)
-    if (!supportForm.trim()) {
-      alert("Please enter your question.");
-      return;
-    }
+    if (supportError || !supportForm.trim()) return;
+    try {
+      const res = await api.post('/user/support-request', supportForm.trim(), { headers: { 'Content-Type': 'text/plain' } });
+      setSupportRequests([res.data, ...supportRequests]);
+      setSupportForm("");
+      setShowSupportModal(false);
+    } catch (err) { alert("Error sending request"); }
+  };
 
-    const res = await api.post(
-      `/user/support-request`,
-      supportForm, // Šaljemo samo string
-      { headers: { 'Content-Type': 'text/plain' } } // Ovo rešava Error 400
-    );
+  /* ================= REAL-TIME ACCOUNT VALIDATION ================= */
+  const validateAccountField = (name, value) => {
+  let error = null;
+  // Regex pravila (identična backendu)
+  const nameRegex = /^[A-Za-zČĆŽŠĐčćžšđ -]+$/;
+  const usernameRegex = /^[A-Za-z0-9._]+$/;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const phoneRegex = /^\d{3}-\d{3}-\d{3}$/;
+  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/;
 
-    // Backend vraća SupportRequestDTO, dodajemo ga u listu
-    setSupportRequests(prev => [res.data, ...prev]);
-    setSupportForm(""); // Resetujemo na prazan string
-    setShowSupportModal(false);
-    alert('Support request sent!');
-  } catch (err) {
-    console.error("Error:", err.response?.data);
-    alert(err.response?.data || 'Failed to send support request');
+  switch (name) {
+    case 'firstName':
+    case 'lastName':
+      if (!value?.trim()) error = "Required field";
+      else if (value.length > 50) error = "Max 50 characters";
+      else if (!nameRegex.test(value)) error = "Only letters, spaces and dashes";
+      break;
+    case 'username':
+      if (value.length < 4 || value.length > 15) error = "Must be 4-15 characters";
+      else if (!usernameRegex.test(value)) error = "Only letters, numbers, dot and underscore";
+      break;
+    case 'email':
+      if (!emailRegex.test(value)) error = "Invalid email format";
+      else if (value.length > 50) error = "Max 50 characters";
+      break;
+    case 'phoneNumber':
+      // Ovdje ne koristimo 'isRequired' jer je opcionalno, samo format ako se unese
+      if (value && !phoneRegex.test(value)) error = "Format: XXX-XXX-XXX";
+      break;
+    case 'address':
+      if (value && value.length > 100) error = "Max 100 characters";
+      break;
+    case 'password':
+      // Na update-u je password opcionalan, ali ako se unese, mora biti jak
+      if (value && !passwordRegex.test(value)) 
+        error = "Min 12 chars, must include uppercase, lowercase and number";
+      break;
+    default: break;
   }
+  return error;
 };
 
-  const toggleExpand = (id) => {
-    setExpandedId(expandedId === id ? null : id);
-  };
-
-  /* ================= ACCOUNT ================= */
   const handleAccountChange = (e) => {
-    setAccountData({
-      ...accountData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const validateAccount = () => {
-    const newErrors = {};
-
-    if (!accountData.firstName.trim() || !nameRegex.test(accountData.firstName)) {
-      newErrors.firstName = 'Only letters and spaces allowed';
-    }
-
-    if (!accountData.lastName.trim() || !nameRegex.test(accountData.lastName)) {
-      newErrors.lastName = 'Only letters and spaces allowed';
-    }
-
-    if (!usernameRegex.test(accountData.username)) {
-      newErrors.username = '4–15 chars, letters, numbers, . and _';
-    }
-
-    if (!emailRegex.test(accountData.email)) {
-      newErrors.email = 'Invalid email format';
-    }
-
-    if (
-      accountData.phoneNumber &&
-      !phoneRegex.test(accountData.phoneNumber)
-    ) {
-      newErrors.phoneNumber = 'Format: XXX-XXX-XXX';
-    }
-
-    if (
-      accountData.password &&
-      accountData.password.length < 6
-    ) {
-      newErrors.password = 'Minimum 6 characters';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleLogout = async () => {
-      try {
-        await api.post('/auth/logout');
-      } 
-      catch (error) {
-        console.error("Logout error:", error);
-      }
-       finally {
-        localStorage.clear();
-        sessionStorage.clear();
-        navigate('/login');
-      }
+    const { name, value } = e.target;
+    setAccountData(prev => ({ ...prev, [name]: value }));
+    const error = validateAccountField(name, value);
+    setAccountErrors(prev => ({ ...prev, [name]: error, server: null }));
   };
 
   const handleUpdateAccount = async () => {
-    try {
+  try {
+    // Kreiraj čist objekat samo sa poljima koja DTO prima
+    const payload = {
+      firstName: accountData.firstName,
+      lastName: accountData.lastName,
+      username: accountData.username,
+      email: accountData.email,
+      phoneNumber: accountData.phoneNumber,
+      address: accountData.address,
+      password: accountData.password
+    };
 
-      if (!validateAccount()) return;
-
-      // Uzimamo trenutni username iz tokena pre nego što ga promenimo
-      const currentUsername = getUsernameFromToken();
-
-
-      const payload = {
-        firstName: accountData.firstName,
-        lastName: accountData.lastName,
-        username: accountData.username,
-        email: accountData.email,
-        phoneNumber: accountData.phoneNumber,
-        address: accountData.address
-      };
-
-      if (accountData.password && accountData.password.trim() !== '') {
-        payload.password = accountData.password;
-      }
-
-      await api.patch(`/user/account`, payload);
-
-      // --- DODATNA LOGIKA ZA USERNAME ---
-      if (payload.username !== currentUsername) {
-        alert('Account updated successfully. Please log in again.');
-
-        await handleLogout();
-        return;               
-      }
-
-      // nakon update-a ponovo povuci podatke
-      const res = await api.get(`/user/account`);
-      setAccountData({
-        firstName: res.data.firstName || '',
-        lastName: res.data.lastName || '',
-        username: res.data.username || '',
-        email: res.data.email || '',
-        phoneNumber: res.data.phoneNumber || '',
-        address: res.data.address || '',
-        password: ''
-      });
-
-
-
-      alert('Account updated successfully');
-      setAccountData(prev => ({ ...prev, password: '' }));
-    } catch {
-      alert('Failed to update account');
+    if (!payload.password || payload.password.trim() === "") {
+      delete payload.password;
     }
-  };
 
+    if (!payload.phoneNumber || payload.phoneNumber.trim() === "") {
+      payload.phoneNumber = null;
+    }
+    if (!payload.address || payload.address.trim() === "") {
+      payload.address = null;
+    }
+
+    await api.patch('/user/account', payload);
+    alert("Profile successfully updated!");
+    
+    setAccountData(prev => ({ ...prev, password: '' }));
+  } catch (err) {
+    const msg = err.response?.data?.message || "Update failed";
+    setAccountErrors(prev => ({ ...prev, server: msg }));
+  }
+};
+
+  const handleLogout = async () => {
+    try { await api.post('/auth/logout'); } catch (e) {}
+    localStorage.clear();
+    navigate('/login');
+  };
 
   const handleDeleteAccount = async () => {
     try {
-      await api.delete(`/user/account`);
-      await handleLogout();
-
-      alert('Your account has been deleted.');
-      navigate('/login');
-    } 
-    catch {
-      alert('Failed to delete account');
-    }
+      await api.delete('/user/account');
+      handleLogout();
+    } catch (e) { alert("Delete failed"); }
   };
 
-const isAdFormValid =
-  adForm.title.trim() &&
-  adForm.price &&
-  adForm.location.trim() &&
-  Object.keys(adErrors).length === 0;
-
-  const resetAdForm = () => {
-  setAdForm({
-    title: '',
-    price: '',
-    location: '',
-    area: '',
-    yearBuilt: '',
-    description: '',
-  });
-  setAdErrors({});
-};
-
-  /* ================= UI ================= */
   return (
     <DashboardLayout role="USER">
-      <Tabs activeKey={activeTab} className="mb-3 shadow-sm">
-
-        {/* ================= MY ADS ================= */}
+      <Tabs activeKey={activeTab} onSelect={(k) => navigate(`?tab=${k}`)} className="mb-3 shadow-sm">
+        
+        {/* TAB: ADS */}
         <Tab eventKey="ads" title="My Ads">
-          <Card className="p-4 shadow-sm">
+          <Card className="p-4 border-0 shadow-sm">
             <div className="d-flex justify-content-between mb-4">
-              <h4>My Real Estate Ads</h4>
-              <Button onClick={() => setShowAdModal(true)}>
-                + Create New Ad
-              </Button>
+              <h4 className="fw-bold">My Real Estate Ads</h4>
+              <Button variant="primary" onClick={() => setShowAdModal(true)}>+ Create Ad</Button>
             </div>
-
-            {ads.length === 0 ? (
-              <p className="text-muted">No ads available.</p>
-            ) : (
-              ads.map(ad => (
-                <Card
-                  key={ad.id}
-                  className="p-3 mb-2 shadow-sm"
-                  onClick={() => navigate(`/real-estates/${ad.id}`)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <h5>{ad.title}</h5>
-                  <small className="text-muted">{ad.location}</small>
-                </Card>
-              ))
+            {ads.length === 0 ? <p className="text-muted">No ads yet.</p> : (
+              <Row>
+                {ads.map(ad => (
+                  <Col md={6} lg={4} key={ad.id} className="mb-3">
+                    <Card className="h-100 shadow-sm border-0 action-card" onClick={() => navigate(`/real-estates/${ad.id}`)} style={{cursor:'pointer'}}>
+                      <Card.Body>
+                        <h6 className="fw-bold text-primary">{ad.title}</h6>
+                        <small className="text-muted d-block mb-2">{ad.location}</small>
+                        <Badge bg="success">{ad.price} KM</Badge>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
             )}
           </Card>
         </Tab>
 
-        {/* ================= REQUESTS & SUPPORT ================= */}
-        <Tab eventKey="requests" title="Requests & Support">
-          <Card className="p-4 shadow-sm">
+        {/* TAB: SUPPORT */}
+        <Tab eventKey="requests" title="Support">
+          <Card className="p-4 border-0 shadow-sm">
             <div className="d-flex justify-content-between mb-3">
-              <h4>Requests & Support</h4>
-              <Button onClick={() => setShowSupportModal(true)}>
-                + New Support Request
-              </Button>
+              <h4 className="fw-bold">Support Requests</h4>
+              <Button variant="outline-primary" onClick={() => setShowSupportModal(true)}>New Request</Button>
             </div>
-
-            {supportRequests.length === 0 ? (
-              <p className="text-muted">No requests submitted.</p>
-            ) : (
-              <ListGroup variant="flush">
-                {/* Zamijenite ListGroup.Item unutar supportRequests.map ovim blokom: */}
-
-                  {supportRequests.map((req, index) => (
-                    <ListGroup.Item
-                      key={req.id}
-                      action
-                      onClick={() => toggleExpand(req.id)}
-                      className="mb-2 border rounded shadow-sm"
-                    >
-                      {/* GLAVNI RED: Prikazuje datum i status */}
-                      <div className="d-flex justify-content-between align-items-center py-1">
-                        <div className="d-flex align-items-center">
-                          <span className="text-muted me-3 small">#{index + 1}</span>
-                          <strong className="text-dark">
-                            {req.queryDate ? new Date(req.queryDate).toLocaleDateString() : 'No date'}
-                          </strong>
-
+            <ListGroup variant="flush">
+              {supportRequests.map((req) => (
+                <ListGroup.Item key={req.id} className="border rounded mb-2 p-3 shadow-sm">
+                  <div className="d-flex justify-content-between align-items-center" onClick={() => setExpandedId(expandedId === req.id ? null : req.id)} style={{cursor:'pointer'}}>
+                    <div>
+                      <span className="fw-bold me-2">{new Date(req.queryDate).toLocaleDateString()}</span>
+                      <Badge bg={req.status === 'ANSWERED' ? 'success' : 'warning'}>{req.status}</Badge>
+                    </div>
+                    <span>{expandedId === req.id ? '▲' : '▼'}</span>
+                  </div>
+                  <Collapse in={expandedId === req.id}>
+                    <div className="mt-3 bg-light p-3 rounded">
+                      <p className="small text-uppercase fw-bold text-muted mb-1">Your Question:</p>
+                      <p>{req.question}</p>
+                      {req.response && (
+                        <div className="mt-2 border-top pt-2">
+                          <p className="small text-uppercase fw-bold text-success mb-1">Answer:</p>
+                          <p className="mb-0">{req.response}</p>
                         </div>
-
-                        <div className="d-flex align-items-center">
-                          <Badge 
-                            bg={req.status === 'ANSWERED' ? 'success' : 'warning'} 
-                            className="px-3 py-2 me-2"
-                          >
-                            {req.status}
-                          </Badge>
-                          <span 
-                            style={{ 
-                              transition: 'transform 0.3s ease', 
-                              transform: expandedId === req.id ? 'rotate(180deg)' : 'rotate(0deg)' 
-                            }}
-                          >
-                            ▼
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* PROŠIRENI DIO */}
-                      <Collapse in={expandedId === req.id}>
-                        <div>
-                          <div className="mt-3 p-3 bg-light rounded border-top">
-                            
-                            {/* 1. VAŠE PITANJE - Uvijek se prikazuje */}
-                            <div className="mb-3">
-                              <label className="text-muted small fw-bold text-uppercase d-block mb-1">Your Question:</label>
-                              <p className="mb-0 text-dark fw-medium" style={{ whiteSpace: 'pre-wrap' }}>
-                                {req.question}
-                              </p>
-                            </div>
-
-                            {/* 2. ODGOVOR - Prikazuje se SAMO ako req.response postoji */}
-                            {req.response && (
-                              <div className="pt-3 border-top border-success-subtle">
-                                <label className="text-success small fw-bold text-uppercase d-block mb-1">Support Answer:</label>
-                                <div className="p-2 rounded bg-white border-start border-success border-3 shadow-sm">
-                                  <p className="mb-0 text-dark">{req.response}</p>
-                                </div>
-                              </div>
-                            )}
-
-                          </div>
-                        </div>
-                      </Collapse>                      
-                    </ListGroup.Item>
-                  ))}
-                </ListGroup>
-            )}
+                      )}
+                    </div>
+                  </Collapse>
+                </ListGroup.Item>
+              ))}
+            </ListGroup>
           </Card>
         </Tab>
 
-        {/* ================= ACCOUNT ================= */}
-        <Tab eventKey="account" title="My Account">
-          <Card className="p-4 shadow-sm">
-            <h4 className="mb-4">Account Management</h4>
-
+        {/* TAB: ACCOUNT */}
+        <Tab eventKey="account" title="Account">
+          <Card className="p-4 border-0 shadow-sm">
+            <h4 className="fw-bold mb-4">Account Settings</h4>
+            {accountErrors.server && <div className="alert alert-danger">{accountErrors.server}</div>}
             <Form>
-              <Form.Group className="mb-3">
-                <Form.Label>First name</Form.Label>
-                <Form.Control
-                  name="firstName"
-                  value={accountData.firstName}
-                  onChange={handleAccountChange}
-                  isInvalid={!!errors.firstName}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {errors.firstName}
-                </Form.Control.Feedback>
-              </Form.Group>
-
-              <Form.Group className="mb-3">
-                <Form.Label>Last name</Form.Label>
-                <Form.Control
-                  name="lastName"
-                  value={accountData.lastName}
-                  onChange={handleAccountChange}
-                  isInvalid={!!errors.lastName}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {errors.lastName}
-                </Form.Control.Feedback>
-
-              </Form.Group>
-
+              <Row>
+                <Col md={6}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>First Name</Form.Label>
+                    <Form.Control name="firstName" value={accountData.firstName} onChange={handleAccountChange} isInvalid={!!accountErrors.firstName} />
+                    <Form.Control.Feedback type="invalid">{accountErrors.firstName}</Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+                <Col md={6}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Last Name</Form.Label>
+                    <Form.Control name="lastName" value={accountData.lastName} onChange={handleAccountChange} isInvalid={!!accountErrors.lastName} />
+                    <Form.Control.Feedback type="invalid">{accountErrors.lastName}</Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+              </Row>
               <Form.Group className="mb-3">
                 <Form.Label>Username</Form.Label>
-                <Form.Control
-                  name="username"
-                  value={accountData.username}
-                  onChange={handleAccountChange}
-                  isInvalid={!!errors.username}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {errors.username}
-                </Form.Control.Feedback>
-
+                <Form.Control name="username" value={accountData.username} onChange={handleAccountChange} isInvalid={!!accountErrors.username} />
+                <Form.Control.Feedback type="invalid">{accountErrors.username}</Form.Control.Feedback>
               </Form.Group>
-
               <Form.Group className="mb-3">
                 <Form.Label>Email</Form.Label>
-                <Form.Control
-                  name="email"
-                  type="email"
-                  value={accountData.email}
-                  onChange={handleAccountChange}
-                  isInvalid={!!errors.email}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {errors.email}
-                </Form.Control.Feedback>
+                <Form.Control name="email" type="email" value={accountData.email} onChange={handleAccountChange} isInvalid={!!accountErrors.email} />
+                <Form.Control.Feedback type="invalid">{accountErrors.email}</Form.Control.Feedback>
               </Form.Group>
-
-
               <Form.Group className="mb-3">
-                <Form.Label>Phone number</Form.Label>
-                <Form.Control
-                  name="phoneNumber"
-                  value={accountData.phoneNumber}
-                  onChange={handleAccountChange}
-                  isInvalid={!!errors.phoneNumber}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {errors.phoneNumber}
-                </Form.Control.Feedback>
-
+                <Form.Label>Phone (XXX-XXX-XXX)</Form.Label>
+                <Form.Control name="phoneNumber" value={accountData.phoneNumber} onChange={handleAccountChange} isInvalid={!!accountErrors.phoneNumber} />
+                <Form.Control.Feedback type="invalid">{accountErrors.phoneNumber}</Form.Control.Feedback>
               </Form.Group>
-
-              <Form.Group className="mb-3">
-                <Form.Label>Address</Form.Label>
-                <Form.Control
-                  name="address"
-                  value={accountData.address}
-                  onChange={handleAccountChange}
-                />
-              </Form.Group>
-
-              {/* NOVA ŠIFRA – PRAZNO POLJE */}
               <Form.Group className="mb-4">
-                <Form.Label>New password</Form.Label>
-                <Form.Control
-                  name="password"
-                  type="password"
-                  placeholder="Leave empty if you don't want to change it"
-                  value={accountData.password}
-                  onChange={handleAccountChange}
-                  isInvalid={!!errors.password}
-                />
-                <Form.Control.Feedback type="invalid">
-                  {errors.password}
-                </Form.Control.Feedback>
+                <Form.Label>New Password (optional)</Form.Label>
+                <Form.Control name="password" type="password" value={accountData.password} onChange={handleAccountChange} isInvalid={!!accountErrors.password} placeholder="••••••" />
+                <Form.Control.Feedback type="invalid">{accountErrors.password}</Form.Control.Feedback>
               </Form.Group>
-
               <div className="d-flex justify-content-between">
-                <Button onClick={handleUpdateAccount}>
-                  Update Account
-                </Button>
-
-                <Button
-                  variant="danger"
-                  onClick={() => setShowDeleteModal(true)}
-                >
-                  Delete Account
-                </Button>
+                <Button variant="primary" onClick={handleUpdateAccount} disabled={Object.values(accountErrors).some(x => x !== null)}>Update Profile</Button>
+                <Button variant="outline-danger" onClick={() => setShowDeleteModal(true)}>Delete Account</Button>
               </div>
             </Form>
           </Card>
         </Tab>
-
       </Tabs>
 
-     {/* ================= CREATE AD MODAL ================= */}
-      <Modal show={showAdModal} onHide={() => { resetAdForm(); setShowAdModal(false)}} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Create Real Estate Ad</Modal.Title>
-        </Modal.Header>
+      {/* MODAL: CREATE AD */}
+      <Modal show={showAdModal} onHide={() => setShowAdModal(false)} centered size="lg">
+        <Modal.Header closeButton><Modal.Title>New Real Estate Ad</Modal.Title></Modal.Header>
         <Modal.Body>
+          {adErrors.server && <div className="alert alert-danger">{adErrors.server}</div>}
           <Form>
-           {adFields.map(({ label, name, type }) => (
-  <Form.Group className="mb-3" key={name}>
-    <Form.Label>{label}</Form.Label>
-    <Form.Control
-      name={name}
-      type={type}
-      value={adForm[name]}
-      onChange={handleAdChange}
-      isInvalid={!!adErrors[name]}
-    />
-    <Form.Control.Feedback type="invalid">
-      {adErrors[name]}
-    </Form.Control.Feedback>
-  </Form.Group>
-))}
-
-           <Form.Group className="mt-3">
-  <Form.Label>Description</Form.Label>
-  <Form.Control
-    as="textarea"
-    rows={3}
-    name="description"
-    value={adForm.description}
-    onChange={handleAdChange}
-    isInvalid={!!adErrors.description}
-  />
-  <Form.Control.Feedback type="invalid">
-    {adErrors.description}
-  </Form.Control.Feedback>
-</Form.Group>
-
-          </Form>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-  variant="secondary"
-  onClick={() => {
-    resetAdForm();
-    setShowAdModal(false);
-  }}
->
-  Cancel
-</Button>
-
-         <Button
-  type="button"
-  onClick={handleCreateAd}
-  //disabled={!isAdFormValid}
->
-  Create & Publish
-</Button>
-
-
-        </Modal.Footer>
-      </Modal>
-
-      {/* ================= SUPPORT MODAL ================= */}
-      <Modal show={showSupportModal} onHide={() => setShowSupportModal(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>New Support Request</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Form>
-            <Form.Group>
-              <Form.Label>Your Question</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={5}
-                placeholder="Type your question here..."
-                value={supportForm} // Veza sa string state-om
-                onChange={(e) => setSupportForm(e.target.value)}
-                isInvalid={supportForm.length > 500}
-              />
-              <Form.Control.Feedback type="invalid">
-                Question cannot exceed 500 characters.
-              </Form.Control.Feedback>
-              <small className="text-muted">
-                {supportForm.length}/500 characters
-              </small>
+            <Form.Group className="mb-3">
+              <Form.Label>Title</Form.Label>
+              <Form.Control name="title" value={adForm.title} onChange={handleAdChange} isInvalid={!!adErrors.title} />
+              <Form.Control.Feedback type="invalid">{adErrors.title}</Form.Control.Feedback>
+            </Form.Group>
+            <Row>
+              <Col md={6}><Form.Group className="mb-3">
+                <Form.Label>Price (KM)</Form.Label>
+                <Form.Control type="number" name="price" value={adForm.price} onChange={handleAdChange} isInvalid={!!adErrors.price} />
+                <Form.Control.Feedback type="invalid">{adErrors.price}</Form.Control.Feedback>
+              </Form.Group></Col>
+              <Col md={6}><Form.Group className="mb-3">
+                <Form.Label>Location</Form.Label>
+                <Form.Control name="location" value={adForm.location} onChange={handleAdChange} isInvalid={!!adErrors.location} />
+                <Form.Control.Feedback type="invalid">{adErrors.location}</Form.Control.Feedback>
+              </Form.Group></Col>
+            </Row>
+            <Row>
+              <Col md={6}><Form.Group className="mb-3">
+                <Form.Label>Area (m²)</Form.Label>
+                <Form.Control type="number" name="area" value={adForm.area} onChange={handleAdChange} isInvalid={!!adErrors.area} />
+                <Form.Control.Feedback type="invalid">{adErrors.area}</Form.Control.Feedback>
+              </Form.Group></Col>
+              <Col md={6}><Form.Group className="mb-3">
+                <Form.Label>Year Built</Form.Label>
+                <Form.Control type="number" name="yearBuilt" value={adForm.yearBuilt} onChange={handleAdChange} isInvalid={!!adErrors.yearBuilt} />
+                <Form.Control.Feedback type="invalid">{adErrors.yearBuilt}</Form.Control.Feedback>
+              </Form.Group></Col>
+            </Row>
+            <Form.Group className="mb-3">
+              <Form.Label>Description</Form.Label>
+              <Form.Control as="textarea" rows={3} name="description" value={adForm.description} onChange={handleAdChange} isInvalid={!!adErrors.description} />
+              <Form.Control.Feedback type="invalid">{adErrors.description}</Form.Control.Feedback>
             </Form.Group>
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowSupportModal(false)}>
-            Cancel
-          </Button>
-          <Button 
-            onClick={handleCreateSupportRequest}
-            disabled={!supportForm || !supportForm.trim() || supportForm.length > 500}
-          >
-            Send
-          </Button>
+          <Button variant="primary" onClick={handleCreateAd} disabled={Object.values(adErrors).some(x => x !== null) || !adForm.title || !adForm.price}>Publish Ad</Button>
         </Modal.Footer>
       </Modal>
 
-      {/* ================= DELETE MODAL ================= */}
-      <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Confirm Account Deletion</Modal.Title>
-        </Modal.Header>
+      {/* MODAL: SUPPORT */}
+      <Modal show={showSupportModal} onHide={() => setShowSupportModal(false)} centered>
+        <Modal.Header closeButton><Modal.Title>Support Request</Modal.Title></Modal.Header>
         <Modal.Body>
-          Are you sure you want to permanently delete your account?
+          <Form.Group>
+            <Form.Label>Your Question</Form.Label>
+            <Form.Control as="textarea" rows={4} value={supportForm} onChange={handleSupportChange} isInvalid={!!supportError} placeholder="Describe your issue..." />
+            <Form.Control.Feedback type="invalid">{supportError}</Form.Control.Feedback>
+            <div className="text-end mt-1 small text-muted">{supportForm.length}/500</div>
+          </Form.Group>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowDeleteModal(false)}>
-            Cancel
-          </Button>
-          <Button variant="danger" onClick={handleDeleteAccount}>
-            Delete
-          </Button>
+          <Button variant="primary" onClick={handleCreateSupportRequest} disabled={!!supportError || !supportForm.trim()}>Send Request</Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* MODAL: DELETE */}
+      <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+        <Modal.Header closeButton><Modal.Title className="text-danger">Delete Account</Modal.Title></Modal.Header>
+        <Modal.Body>This action is permanent. Are you sure?</Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowDeleteModal(false)}>Cancel</Button>
+          <Button variant="danger" onClick={handleDeleteAccount}>Delete Permanently</Button>
         </Modal.Footer>
       </Modal>
     </DashboardLayout>

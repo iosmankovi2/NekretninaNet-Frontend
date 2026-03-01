@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 import { jwtDecode } from 'jwt-decode';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8085',
+  baseURL: '/api',//'http://localhost:8085',
   withCredentials: true, // OBAVEZNO: Omogućava slanje kolačića
 });
 
